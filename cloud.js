@@ -16,7 +16,7 @@
   // o painel foi fechado: ao abrir de novo, apaga sessão e dados locais ANTES de o painel carregá-los.
   const VOL = 'gcpanel.volatile', HB = 'gcpanel.hb', WIPE = [DATA, TSK, BAK, 'gcpanel.linked', 'gcpanel.lastBackup', SK];
   const volatile = () => lget(VOL) !== '0';
-  if (lget(SK) && volatile() && now() - (+lget(HB) || 0) > 20000) WIPE.forEach(ldel);
+  if (lget(SK) && volatile() && now() - (+lget(HB) || 0) > 20000) WIPE.filter(k => k !== SK).forEach(ldel);
   setInterval(() => { if (lget(SK)) lset(HB, String(now())); }, 5000);
   if (lget(SK)) lset(HB, String(now()));
 
@@ -139,7 +139,7 @@
     if (sess) return `<div class="adh"><h2>Conta</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <p class="am">Conectado${u && u.email ? ' como <b>' + esc(u.email) + '</b>' : ''}. Seus dados são salvos na nuvem e aparecem em qualquer aparelho em que você entrar. Ao sair, os dados deste navegador são apagados (continuam na nuvem).</p>
       <p class="am st ${status}">${{ sync: 'Sincronizando…', ok: 'Sincronizado' + (lastOk ? ' às ' + new Date(lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''), err: msg, offline: msg, idle: 'Conectado' }[status] || ''}</p>
-      <label class="avol"><input type="checkbox" data-avol ${volatile() ? 'checked' : ''}><span>Apagar os dados deste navegador ao fechar<small>Recomendado em computador compartilhado. Seus dados continuam na nuvem, mas você precisará entrar de novo (novo link por e-mail) ao reabrir.</small></span></label>
+      <label class="avol"><input type="checkbox" data-avol ${volatile() ? 'checked' : ''}><span>Apagar os dados deste navegador ao fechar<small>Você continua conectado: ao reabrir, os dados voltam da nuvem sem novo link. Quem abrir este navegador depois entra na sua conta — em computador compartilhado, use Sair.</small></span></label>
       <div class="aact"><button class="btn" data-async>Sincronizar agora</button><button class="btn ghost" data-aout>Sair</button></div>`;
     return `<div class="adh"><h2>Entrar para sincronizar</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       ${authErr ? `<p class="am err">${esc(authErr)}</p>` : ''}
