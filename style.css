@@ -1480,3 +1480,6 @@ thead th.task { padding-left: 12px; padding-right: 12px; }
 .ifull { display: inline-block; margin-right: 5px; padding: 1px 6px; border-radius: 999px; background: #efdd04; color: #1b1500; font-size: 11.5px; font-weight: 800; line-height: 1.25; }
 .tbody .ipg.can .ipt b { color: var(--text); }
 .tbody .icell { grid-template-columns: 72px minmax(74px, auto) 26px; }
+/* cabeçalho de coluna: espaço reservado nos dois lados para o olho nunca cobrir nome/contador */
+thead th.task { padding-left: 22px; padding-right: 22px; }
+.hidecol { right: 3px; }
