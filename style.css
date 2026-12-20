@@ -1327,3 +1327,28 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .amodal { height: auto !important; min-height: 0 !important; }
 .amodal .cbody { padding: 22px 24px 24px; overflow: visible; height: auto; }
 .amodal input[type=email] { width: 100%; }
+
+/* ---- cartões: sem rolagem ---- */
+.cgrid { align-content: stretch; grid-auto-rows: minmax(0, 1fr); }
+.ccard { justify-content: center; min-height: 0; overflow: hidden; }
+.cgrid.compact .ccard { gap: 5px; padding: 7px 10px 7px; }
+.cgrid.compact .cp img, .cgrid.compact .cp .ph { width: 40px; height: 40px; border-radius: 10px; }
+.cgrid.compact .ctop { gap: 10px; }
+.cgrid.compact .cm { gap: 1px; }
+.cgrid.compact .cm b { font-size: 14px; }
+.cgrid.compact .ccls { font-size: 11.5px; }
+.cgrid.compact .cbadges { margin-top: 0; }
+.cgrid.compact .csum { gap: 4px; padding-top: 5px; }
+.cgrid.compact .cstrip i { height: 10px; }
+.cgrid.compact .cmis { font-size: 11px; }
+.cgrid.compact .ccard { padding: 8px 10px; gap: 4px; }
+.cgrid.compact .cbadges { position: absolute; right: 10px; top: 8px; }
+.cgrid.compact .cm b { max-width: calc(100% - 78px); }
+.cgrid.compact .cp img, .cgrid.compact .cp .ph { width: 38px; height: 38px; }
+.cgrid.compact .ccard { padding: 6px 10px; gap: 3px; }
+.cgrid.compact .cp img, .cgrid.compact .cp .ph { width: 36px; height: 36px; }
+.cgrid.compact .csum { padding-top: 4px; gap: 3px; }
+.cgrid.compact .cstrip i { height: 9px; }
+.cgrid.compact .cqt b { font-size: 13px; }
+.cgrid.compact .cm { flex: 1; }
+.cgrid.compact .cm b { max-width: none; padding-right: 70px; box-sizing: border-box; }

@@ -666,6 +666,26 @@
     tbl.style.setProperty('--rh', clamp(Math.floor(avail / n), 18, 36) + 'px');
   }
   addEventListener('resize', () => { if (route === 'personagens' && S.charView === 'mapa') fitMap(); });
+  // cartões: escolhe colunas/linhas para caber tudo sem rolagem (modo compacto quando a altura é pouca)
+  function fitCards() {
+    const g = document.querySelector('.cgrid'); if (!g || route !== 'personagens' || S.charView !== 'cards') return;
+    const n = g.children.length; if (!n) return;
+    const cs = getComputedStyle(g), gap = 10, px = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    g.style.gridTemplateColumns = ''; g.style.gridTemplateRows = ''; g.classList.remove('compact');
+    const W = g.clientWidth - px, H = g.parentElement.clientHeight - py;
+    const opts = [];
+    for (let c = 2; c <= 10; c++) { const r = Math.ceil(n / c), cw = (W - (c - 1) * gap) / c, ch = (H - (r - 1) * gap) / r; opts.push({ c, r, cw, ch }); }
+    const ok = (o, minW, minH) => o && o.cw >= minW && o.ch >= minH, o5 = opts.find(x => x.c === 5);
+    let o = null, compact = false;
+    if (ok(o5, 200, 160)) o = o5;
+    else if (ok(o5, 180, 100)) { o = o5; compact = true; }
+    else if ((o = opts.find(x => ok(x, 200, 160)))) { /* normal */ }
+    else if ((o = opts.find(x => ok(x, 180, 100)))) compact = true;
+    else { o = opts.filter(x => x.cw >= 180).sort((a, b) => b.ch - a.ch)[0] || opts[0]; compact = true; g.style.height = 'auto'; }
+    g.classList.toggle('compact', compact);
+    g.style.gridTemplateColumns = `repeat(${o.c}, minmax(0, 1fr))`; g.style.gridTemplateRows = `repeat(${o.r}, minmax(0, 1fr))`;
+  }
+  addEventListener('resize', fitCards);
   // destaque da coluna sob o mouse
   document.addEventListener('mouseover', e => {
     const tb = e.target.closest?.('.gmap'); const old = $$('.gmap .hcol'); old.forEach(x => x.classList.remove('hcol'));
@@ -694,6 +714,7 @@
           ${st.on ? `<div class="cmis" title="Missões concluídas neste período"><span>Semanais ${mp(w)}</span><span>Diárias ${mp(dl)}</span></div>` : ''}</div>` : ''}
       </div>`;
     }).join('')}</div>`;
+    fitCards();
   }
 
   // ---------- Detalhe do personagem (janela) ----------
