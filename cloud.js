@@ -12,6 +12,14 @@
   const lset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
   const ldel = k => { try { localStorage.removeItem(k); } catch (e) { /* idem */ } };
 
+  // "apagar ao fechar": enquanto há uma aba aberta ela marca presença (HB). Se ninguém marcou há mais de 20 s,
+  // o painel foi fechado: ao abrir de novo, apaga sessão e dados locais ANTES de o painel carregá-los.
+  const VOL = 'gcpanel.volatile', HB = 'gcpanel.hb', WIPE = [DATA, TSK, BAK, 'gcpanel.linked', 'gcpanel.lastBackup', SK];
+  const volatile = () => lget(VOL) !== '0';
+  if (lget(SK) && volatile() && now() - (+lget(HB) || 0) > 20000) WIPE.forEach(ldel);
+  setInterval(() => { if (lget(SK)) lset(HB, String(now())); }, 5000);
+  if (lget(SK)) lset(HB, String(now()));
+
   let sess = null; try { sess = JSON.parse(lget(SK) || 'null'); } catch (e) { sess = null; }
   let status = sess ? 'idle' : 'off';     // off | idle | sync | ok | err | offline
   let msg = '', sentTo = '', timer = 0, busy = false, lastOk = 0, authErr = '';
@@ -24,7 +32,7 @@
     history.replaceState(null, '', location.pathname + location.search);
     if (p.get('error')) { authErr = p.get('error_description') || p.get('error'); return true; }
     sess = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: +p.get('expires_at') ? +p.get('expires_at') * 1000 : now() + (+p.get('expires_in') || 3600) * 1000, user: null };
-    lset(SK, JSON.stringify(sess)); status = 'idle'; return true;
+    lset(SK, JSON.stringify(sess)); lset(HB, String(now())); status = 'idle'; return true;
   }
   readHash();
   addEventListener('hashchange', () => { if (readHash()) location.reload(); });
@@ -35,7 +43,7 @@
     if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' ' + t.slice(0, 160)); e.status = r.status; throw e; }
     const t = await r.text(); return t ? JSON.parse(t) : null;
   }
-  function setSess(s) { sess = s; if (s) lset(SK, JSON.stringify(s)); else ldel(SK); }
+  function setSess(s) { sess = s; if (s) { lset(SK, JSON.stringify(s)); lset(HB, String(now())); } else ldel(SK); }
   async function token(force) {
     if (!sess) return null;
     if (!force && sess.expires_at - now() > 60000) return sess.access_token;
@@ -109,7 +117,7 @@
         : 'Sair apaga os dados deste navegador (eles continuam salvos na nuvem e voltam quando você entrar de novo). Continuar?';
       if (!confirm(ask)) return false;
       clearTimeout(timer); timer = 0; setSess(null);
-      for (const k of [DATA, TSK, BAK, 'gcpanel.linked', 'gcpanel.lastBackup']) ldel(k);
+      WIPE.forEach(ldel); ldel(HB);
       status = 'off'; msg = ''; sentTo = ''; location.reload(); return true;
     },
   };
@@ -131,6 +139,7 @@
     if (sess) return `<div class="adh"><h2>Conta</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <p class="am">Conectado${u && u.email ? ' como <b>' + esc(u.email) + '</b>' : ''}. Seus dados são salvos na nuvem e aparecem em qualquer aparelho em que você entrar. Ao sair, os dados deste navegador são apagados (continuam na nuvem).</p>
       <p class="am st ${status}">${{ sync: 'Sincronizando…', ok: 'Sincronizado' + (lastOk ? ' às ' + new Date(lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''), err: msg, offline: msg, idle: 'Conectado' }[status] || ''}</p>
+      <label class="avol"><input type="checkbox" data-avol ${volatile() ? 'checked' : ''}><span>Apagar os dados deste navegador ao fechar<small>Recomendado em computador compartilhado. Seus dados continuam na nuvem, mas você precisará entrar de novo (novo link por e-mail) ao reabrir.</small></span></label>
       <div class="aact"><button class="btn" data-async>Sincronizar agora</button><button class="btn ghost" data-aout>Sair</button></div>`;
     return `<div class="adh"><h2>Entrar para sincronizar</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       ${authErr ? `<p class="am err">${esc(authErr)}</p>` : ''}
@@ -163,6 +172,7 @@
         try { authErr = ''; await L.signIn(v); } catch (err) { er.textContent = 'Não foi possível enviar: ' + err.message; er.hidden = false; t.closest('[data-asend]').disabled = false; }
       }
     });
+    d.addEventListener('change', e => { if (e.target.matches('[data-avol]')) lset(VOL, e.target.checked ? '1' : '0'); });
     d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aemail') $('[data-asend]').click(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && d.classList.contains('open')) { e.stopPropagation(); closeDlg(); } }, true);
     renderBtn(); if (authErr) openDlg();

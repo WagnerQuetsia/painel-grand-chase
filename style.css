@@ -1352,3 +1352,6 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .cgrid.compact .cqt b { font-size: 13px; }
 .cgrid.compact .cm { flex: 1; }
 .cgrid.compact .cm b { max-width: none; padding-right: 70px; box-sizing: border-box; }
+.amodal .avol { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; cursor: pointer; font-size: 13px; font-weight: 700; }
+.amodal .avol input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.amodal .avol small { display: block; margin-top: 3px; font-weight: 600; color: var(--muted); font-size: 12px; line-height: 1.4; }
