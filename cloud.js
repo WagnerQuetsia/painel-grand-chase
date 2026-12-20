@@ -1,0 +1,161 @@
+/* Sincronização na nuvem (Supabase): login por link de e-mail + um documento JSON por pessoa.
+   Sem biblioteca: fala direto com as APIs REST do Supabase. A chave abaixo é a chave PÚBLICA (publishable);
+   a segurança vem das regras RLS do banco (supabase/schema.sql). Nunca coloque a chave secret/service_role aqui. */
+(function () {
+  const URL_ = 'https://aeveopoucuxdbhklaynz.supabase.co';
+  const KEY = 'sb_publishable_W5ZFcKwpDBc0iR19M_QNWA_dVNvWSFK';
+  const SK = 'gcpanel.cloud', TSK = 'gcpanel.ts', DATA = 'gcpanel.v1', BAK = 'gcpanel.v1.bak';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const now = () => Date.now();
+  const lget = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
+  const ldel = k => { try { localStorage.removeItem(k); } catch (e) { /* idem */ } };
+
+  let sess = null; try { sess = JSON.parse(lget(SK) || 'null'); } catch (e) { sess = null; }
+  let status = sess ? 'idle' : 'off';     // off | idle | sync | ok | err | offline
+  let msg = '', sentTo = '', timer = 0, busy = false, lastOk = 0, authErr = '';
+
+  // ---------- retorno do link mágico: #access_token=...&refresh_token=... ----------
+  function readHash() {
+    const h = location.hash.slice(1);
+    if (!/(^|&)(access_token|error)=/.test(h)) return false;
+    const p = new URLSearchParams(h);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (p.get('error')) { authErr = p.get('error_description') || p.get('error'); return true; }
+    sess = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: now() + (+p.get('expires_in') || 3600) * 1000, user: null };
+    lset(SK, JSON.stringify(sess)); status = 'idle'; return true;
+  }
+  readHash();
+  addEventListener('hashchange', () => { if (readHash()) location.reload(); });
+
+  const hdr = tok => ({ apikey: KEY, Authorization: 'Bearer ' + (tok || KEY), 'Content-Type': 'application/json' });
+  async function api(path, opt = {}, tok) {
+    const r = await fetch(URL_ + path, { ...opt, headers: { ...hdr(tok), ...(opt.headers || {}) } });
+    if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' ' + t.slice(0, 160)); e.status = r.status; throw e; }
+    const t = await r.text(); return t ? JSON.parse(t) : null;
+  }
+  function setSess(s) { sess = s; if (s) lset(SK, JSON.stringify(s)); else ldel(SK); }
+  async function token() {
+    if (!sess) return null;
+    if (sess.expires_at - now() > 60000) return sess.access_token;
+    try {
+      const j = await api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: sess.refresh_token }) });
+      setSess({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: now() + (j.expires_in || 3600) * 1000, user: sess.user || (j.user && { id: j.user.id, email: j.user.email }) });
+    } catch (e) { if (e.status >= 400 && e.status < 500) { setSess(null); status = 'off'; msg = 'Sessão expirada. Entre de novo.'; changed(); } throw e; }
+    return sess && sess.access_token;
+  }
+  async function me() {
+    if (sess && sess.user && sess.user.id) return sess.user;
+    const u = await api('/auth/v1/user', {}, await token());
+    setSess({ ...sess, user: { id: u.id, email: u.email } }); return sess.user;
+  }
+
+  // ---------- dados ----------
+  const localTs = () => +lget(TSK) || 0;
+  const hasLocal = () => !!lget(DATA);
+  const pending = () => !!timer;
+  function modalOpen() { return !!document.querySelector('.modal-bg.open'); }
+  async function pull() {
+    const u = await me(), rows = await api('/rest/v1/paineis?select=dados&user_id=eq.' + encodeURIComponent(u.id), {}, await token());
+    return rows && rows[0] ? rows[0].dados : null;
+  }
+  async function push() {
+    const u = await me(), snap = lget(DATA); if (!snap) return;
+    const dados = JSON.parse(snap); dados._ts = localTs() || now();
+    await api('/rest/v1/paineis?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: u.id, dados }) }, await token());
+  }
+  async function run(fn) {
+    if (!sess || busy) return false; busy = true; status = 'sync'; changed();
+    try { await fn(); status = 'ok'; lastOk = now(); msg = ''; return true; }
+    catch (e) { status = navigator.onLine === false || e instanceof TypeError ? 'offline' : 'err'; msg = status === 'offline' ? 'Sem conexão. Tentarei de novo.' : 'Erro ao sincronizar (' + e.message + ')'; if (sess) schedule(30000); return false; }
+    finally { busy = false; changed(); }
+  }
+  async function sync() {
+    return run(async () => {
+      const remote = await pull(), uid = sess.user.id, linked = lget('gcpanel.linked') === uid;
+      if (!remote) { if (hasLocal()) await push(); lset('gcpanel.linked', uid); return; }
+      const rts = +remote._ts || 0, lts = localTs();
+      // primeira vez que este navegador entra nesta conta: o que já está na nuvem sempre vence (nunca sobrescreve com dados novos/vazios)
+      if (rts > lts || !linked) {
+        if (modalOpen() || pending()) return;                       // não troca os dados com algo aberto/pendente
+        if (hasLocal()) lset(BAK, lget(DATA));                      // cópia de segurança do que havia aqui
+        delete remote._ts; window.GCApp && window.GCApp.set(remote, rts); lset('gcpanel.linked', uid);
+      } else if (lts > rts) await push();
+      else lset('gcpanel.linked', uid);
+    });
+  }
+  function schedule(ms) { clearTimeout(timer); timer = setTimeout(() => { timer = 0; if (sess) run(push); }, ms); }
+
+  const L = {
+    touch() { lset(TSK, String(now())); if (sess) { status = 'sync'; changed(); schedule(1500); } },
+    user: () => sess && sess.user, status: () => status, message: () => msg, loggedIn: () => !!sess, sync,
+    async signIn(email) {
+      const back = location.origin + location.pathname;
+      await api('/auth/v1/otp?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: JSON.stringify({ email, create_user: true }) });
+      sentTo = email; changed();
+    },
+    signOut() { clearTimeout(timer); timer = 0; setSess(null); status = 'off'; msg = ''; sentTo = ''; changed(); },
+  };
+  window.Cloud = L;
+
+  // ---------- interface: botão na barra lateral + janela ----------
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z"/></svg>';
+  function label() {
+    if (!sess) return ['Entrar', ''];
+    const mail = sess.user && sess.user.email ? sess.user.email.split('@')[0] : 'Conta';
+    return [mail, { sync: 'sincronizando…', ok: 'sincronizado', err: 'erro', offline: 'offline', idle: 'conectado' }[status] || ''];
+  }
+  function renderBtn() {
+    const b = $('#acct'); if (!b) return; const [t, s] = label();
+    b.innerHTML = `${ICON}<span class="at">${esc(t)}${s ? `<small class="as ${status}">${s}</small>` : ''}</span>`;
+  }
+  function dlgBody() {
+    const u = sess && sess.user;
+    if (sess) return `<div class="adh"><h2>Conta</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <p class="am">Conectado${u && u.email ? ' como <b>' + esc(u.email) + '</b>' : ''}. Seus dados são salvos na nuvem e aparecem em qualquer aparelho em que você entrar.</p>
+      <p class="am st ${status}">${{ sync: 'Sincronizando…', ok: 'Sincronizado' + (lastOk ? ' às ' + new Date(lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''), err: msg, offline: msg, idle: 'Conectado' }[status] || ''}</p>
+      <div class="aact"><button class="btn" data-async>Sincronizar agora</button><button class="btn ghost" data-aout>Sair</button></div>`;
+    return `<div class="adh"><h2>Entrar para sincronizar</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      ${authErr ? `<p class="am err">${esc(authErr)}</p>` : ''}
+      ${sentTo ? `<p class="am">Enviamos um link de acesso para <b>${esc(sentTo)}</b>. Abra o e-mail <b>neste navegador</b> e clique no link. Pode levar um minuto; veja também o spam.</p><div class="aact"><button class="btn ghost" data-aagain>Usar outro e-mail</button></div>`
+      : `<p class="am">Sem senha: você recebe um link por e-mail. Depois de entrar, seus dados ficam salvos na nuvem e acompanham você em qualquer aparelho. O que já está neste navegador é enviado na primeira vez.</p>
+         <label class="al" for="aemail">E-mail</label><input id="aemail" type="email" autocomplete="email" placeholder="voce@exemplo.com"><p class="am err" id="aerr" hidden></p>
+         <div class="aact"><button class="btn primary" data-asend>Enviar link de acesso</button></div>`}`;
+  }
+  function renderDlg() { const d = $('#adlg'); if (d && d.classList.contains('open')) $('#abody').innerHTML = dlgBody(); }
+  function changed() { renderBtn(); renderDlg(); }
+  function openDlg() { authErr = authErr; $('#abody').innerHTML = dlgBody(); $('#adlg').classList.add('open'); setTimeout(() => $('#aemail')?.focus(), 30); }
+  function closeDlg() { $('#adlg').classList.remove('open'); authErr = ''; }
+
+  function mount() {
+    const side = $('.side'), spacer = $('.side .spacer'); if (!side) return;
+    const b = document.createElement('button'); b.className = 'nav acct'; b.id = 'acct'; b.title = 'Conta e sincronização'; side.insertBefore(b, spacer.nextSibling);
+    const d = document.createElement('div'); d.className = 'modal-bg'; d.id = 'adlg';
+    d.innerHTML = '<div class="cmodal amodal" role="dialog" aria-modal="true"><div class="cbody" id="abody"></div></div>'; document.body.appendChild(d);
+    b.addEventListener('click', openDlg);
+    d.addEventListener('click', async e => {
+      const t = e.target;
+      if (t.closest('[data-aclose]')) closeDlg();
+      else if (t.closest('[data-aout]')) { L.signOut(); closeDlg(); }
+      else if (t.closest('[data-aagain]')) { sentTo = ''; changed(); }
+      else if (t.closest('[data-async]')) sync();
+      else if (t.closest('[data-asend]')) {
+        const el = $('#aemail'), er = $('#aerr'), v = (el.value || '').trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { er.textContent = 'Digite um e-mail válido.'; er.hidden = false; return; }
+        t.closest('[data-asend]').disabled = true;
+        try { authErr = ''; await L.signIn(v); } catch (err) { er.textContent = 'Não foi possível enviar: ' + err.message; er.hidden = false; t.closest('[data-asend]').disabled = false; }
+      }
+    });
+    d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aemail') $('[data-asend]').click(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && d.classList.contains('open')) { e.stopPropagation(); closeDlg(); } }, true);
+    renderBtn(); if (authErr) openDlg();
+    if (sess) { me().catch(() => {}).then(() => { renderBtn(); return sync(); }); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  document.addEventListener('visibilitychange', () => {
+    if (!sess) return;
+    if (document.hidden) { if (pending()) { clearTimeout(timer); timer = 0; run(push); } } else sync();
+  });
+  addEventListener('online', () => { if (sess) sync(); });
+})();

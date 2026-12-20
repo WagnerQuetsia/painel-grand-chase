@@ -1310,3 +1310,20 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .tbody .ipg.can .ipt b { color: #efdd04; }
 .trow { grid-template-columns: minmax(104px, 1fr) minmax(166px, 1.5fr) minmax(166px, 1.5fr); }
 .itcard { min-width: 0; }
+
+/* ===== Conta / sincronização ===== */
+.nav.acct { margin-bottom: 4px; }
+.nav.acct .at { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.nav.acct small.as { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+.nav.acct small.as.ok::before, .nav.acct small.as.sync::before, .nav.acct small.as.err::before, .nav.acct small.as.offline::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: middle; background: #6ee7a0; }
+.nav.acct small.as.sync::before { background: #efdd04; } .nav.acct small.as.err::before { background: #ff6b81; } .nav.acct small.as.offline::before { background: #8e97c4; }
+.amodal { width: min(460px, 92vw); max-height: none; }
+.amodal .adh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.amodal h2 { margin: 0; font-size: 18px; }
+.amodal .am { margin: 8px 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; } .amodal .am b { color: var(--text); }
+.amodal .am.err { color: #ff8a9b; } .amodal .am.st.ok { color: #6ee7a0; }
+.amodal .al { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.amodal .aact { display: flex; gap: 10px; margin-top: 16px; }
+.amodal { height: auto !important; min-height: 0 !important; }
+.amodal .cbody { padding: 22px 24px 24px; overflow: visible; height: auto; }
+.amodal input[type=email] { width: 100%; }

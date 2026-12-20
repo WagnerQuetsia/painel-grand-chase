@@ -243,7 +243,13 @@
     }
     return d;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* sem armazenamento: segue em memória */ } }
+  function save(silent) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* sem armazenamento: segue em memória */ } if (!silent && window.Cloud) window.Cloud.touch(); }
+  // usado pela sincronização (cloud.js) para trocar os dados quando chegam da nuvem
+  window.GCApp = { set(data, ts) {
+    S = merge(DEFAULTS(), data); ensurePeriods();
+    try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem('gcpanel.ts', String(ts)); } catch (e) { /* idem */ }
+    document.documentElement.dataset.theme = S.theme; renderShell(); renderView();
+  } };
 
   // ---------- Períodos de reset ----------
   // O reset acontece no "relógio do servidor": hora/minuto/dia da semana configurados, no fuso escolhido.
@@ -268,7 +274,7 @@
       const key = periodStart(sc).getTime();
       if (S.done[sc].key !== key) { S.done[sc] = { key, map: {} }; changed = true; }
     }
-    if (changed) save();
+    if (changed) save(true);   // derivado do relógio: igual em todos os aparelhos, não precisa ir para a nuvem
     return changed;
   }
   function fmtRemaining(ms) {
