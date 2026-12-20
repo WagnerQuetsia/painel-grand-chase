@@ -1427,3 +1427,28 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 /* sem recuo para a barra de rolagem: só aparece (sobreposta) quando realmente há rolagem */
 .scroll, .card.fill > .scroll { scrollbar-gutter: auto; }
 thead th.task { padding-left: 12px; padding-right: 12px; }
+
+/* ===== filtro por item + destaque ===== */
+.attrmenu .pmgrid { display: grid; grid-template-columns: repeat(3, minmax(120px, auto)); gap: 4px 14px; padding: 2px 4px 6px; align-items: start; }
+.attrmenu .pmg { display: flex; flex-direction: column; gap: 1px; }
+.attrmenu .pmh { font-weight: 800; color: #cdbcff; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.partwrap .attrmenu { min-width: 0; width: max-content; max-width: min(520px, 92vw); }
+.focbtn { margin-left: auto; width: 20px; height: 20px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; opacity: .55; }
+.vc:hover .focbtn, .focbtn:focus-visible, .focbtn.on { opacity: 1; }
+.focbtn:hover { color: var(--accent); border-color: var(--accent); }
+.focbtn.on { color: var(--accent-ink); background: var(--accent); }
+.vh .vr { margin-left: 6px; }
+.vh .focbtn + .vr, .vh .focbtn ~ .fxbtn { margin-left: 6px; }
+/* modo destaque: só os itens escolhidos, grandes e centralizados */
+.eq.focus { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2em; min-height: 100%; }
+.eq.focus .fcards { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 1em; width: 100%; }
+.eq.focus .fcards > .vc { width: var(--fw, 22em); max-width: 100%; flex: 0 1 auto; }
+.eq.focus .vc.tot { display: none; }
+.eq.focus.f1 { font-size: min(clamp(16px, 1.55vw, 30px), 3.3vh); --fw: 26em; }
+.eq.focus.f2 { font-size: min(clamp(15px, 1.3vw, 26px), 2.9vh); --fw: 22em; }
+.eq.focus.f3 { font-size: min(clamp(14px, 1.15vw, 22px), 2.5vh); --fw: 19em; }
+.eq.focus.f4, .eq.focus.f5 { font-size: min(clamp(13px, 1vw, 18px), 2.2vh); --fw: 16em; }
+.partwrap .attrmenu { left: auto; right: 0; }
+.cbody:has(.eq.focus) { display: flex; flex-direction: column; }
+.cbody:has(.eq.focus) .cpane { display: flex; flex-direction: column; }
+.cbody:has(.eq.focus) .eq.focus { flex: 1 1 auto; }

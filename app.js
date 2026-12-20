@@ -35,7 +35,8 @@
     defaultOrder: null,                  // "minha ordem padrão" (ids) salva nas configurações
     hidden: {},                          // colunas de missão ocultas: { [taskId]: true }
     rotSeen: 0,                          // semana (reset) em que a rotação do Vazio foi confirmada
-    eqHide: {},                          // partes do equipamento ocultas no modal (armadura, arma, acessorio, titulo, joia)
+    eqHide: {},                          // derivado de eqItems: categorias totalmente ocultas (armadura, arma, acessorio, titulo, joia)
+    eqItems: {},                         // itens (espaços) ocultos no modal: { [slotId]: true }
     charView: 'cards',                   // Personagens: 'cards' | 'tabela'
     slots: DEFSLOTS(),                   // espaços fixos, na ordem do jogo (grp = arma | armadura | acessorio | joia)
     // cls = índice da classe (promoção); gear = { [slotId]: { n: nome, l: aprimoramento +N, v: { [atributo]: valor atual } } }; slots[].rec = atributos recomendados [{k, lo, hi, p}]
@@ -204,8 +205,10 @@
       if (sl && num(x.v) && sl.rec.length < 12 && !sl.rec.some(r => r.k === k)) sl.rec.push({ k, lo: num(x.lo), hi: num(x.hi), p: !!x.p });
     }
     d.charView = s.charView === 'mapa' ? 'mapa' : 'cards';
-    if (s.eqHide && typeof s.eqHide === 'object') for (const k of ['armadura', 'arma', 'acessorio', 'titulo', 'joia']) if (s.eqHide[k]) d.eqHide[k] = true;
-    if (Object.keys(d.eqHide).length >= 5) d.eqHide = {};
+    if (s.eqItems && typeof s.eqItems === 'object') for (const sl of d.slots) if (s.eqItems[sl.id]) d.eqItems[sl.id] = true;
+    if (s.eqHide && typeof s.eqHide === 'object') for (const sl of d.slots) if (s.eqHide[sl.grp]) d.eqItems[sl.id] = true;   // migração: categorias ocultas → itens ocultos
+    if (d.slots.every(sl => d.eqItems[sl.id])) d.eqItems = {};
+    for (const g of ['armadura', 'arma', 'acessorio', 'titulo', 'joia']) { const l = d.slots.filter(x => x.grp === g); if (l.length && l.every(x => d.eqItems[x.id])) d.eqHide[g] = true; }
     const cleanOrder = arr => { const seen = new Set(), o = []; for (const id of arr) if (d.chars[id] && !seen.has(id)) { seen.add(id); o.push(id); } return o.concat(CHARS.map(c => c.id).filter(id => !seen.has(id))); };
     if (Array.isArray(s.order)) d.order = cleanOrder(s.order);
     if (Array.isArray(s.defaultOrder)) d.defaultOrder = cleanOrder(s.defaultOrder);
@@ -806,17 +809,32 @@
       <div class="amf"><button data-attrall="show">Mostrar todos</button><button data-attrall="apply" title="Usar esta seleção em todos os personagens">Aplicar a todos</button></div>`;
   }
   const PARTS = [['armadura', 'Armadura'], ['arma', 'Arma'], ['acessorio', 'Acessórios'], ['titulo', 'Título'], ['joia', 'Joias']];
-  const partLabel = () => `Partes <b>${PARTS.filter(([k]) => !S.eqHide[k]).length}/5</b>`;
-  function partMenuHTML() {
-    return `<div class="amh">Partes exibidas</div>${PARTS.map(([k, n]) => `<label class="aopt"><input type="checkbox" data-part="${k}" ${S.eqHide[k] ? '' : 'checked'}><span>${n}</span></label>`).join('')}
-      <div class="amf"><button data-partall="show">Mostrar todas</button></div>`;
+  const slotHidden = sl => !!S.eqItems[sl.id];
+  const visSlots = () => S.slots.filter(x => !slotHidden(x));
+  const partLabel = () => `Itens <b>${visSlots().length}/${S.slots.length}</b>`;
+  function normEq() {
+    if (!visSlots().length) S.eqItems = {};
+    S.eqHide = {};
+    for (const [g] of PARTS) { const l = S.slots.filter(x => x.grp === g); if (l.length && l.every(slotHidden)) S.eqHide[g] = true; }
   }
+  function partMenuHTML() {
+    return `<div class="amh">Itens exibidos</div><div class="pmgrid">${PARTS.map(([g, n]) => {
+      const l = S.slots.filter(x => x.grp === g); if (!l.length) return '';
+      return `<div class="pmg"><label class="aopt pmh"><input type="checkbox" data-pgrp="${g}" ${l.every(x => !slotHidden(x)) ? 'checked' : ''}><span>${n}</span></label>${l.map(x => `<label class="aopt"><input type="checkbox" data-pitem="${esc(x.id)}" ${slotHidden(x) ? '' : 'checked'}><span>${esc(x.name)}</span></label>`).join('')}</div>`;
+    }).join('')}</div><div class="amf"><button data-partall="show">Mostrar todos</button></div>`;
+  }
+  function fillPartMenu() {
+    const m = $('#partMenu'); if (!m) return; m.innerHTML = partMenuHTML();
+    for (const [g] of PARTS) { const el = m.querySelector(`[data-pgrp="${g}"]`), l = S.slots.filter(x => x.grp === g); if (el) el.indeterminate = !el.checked && l.some(x => !slotHidden(x)); }
+    $('#partBtn').innerHTML = partLabel();
+  }
+  function afterEqChange() { normEq(); save(); fillPartMenu(); refreshEq(); }
   function setPartMenu(open) { const m = $('#partMenu'), b = $('#partBtn'); if (!m) return; m.hidden = !open; b.setAttribute('aria-expanded', open); }
   // aproveita a altura livre do modal: distribui o espaço que sobra entre as linhas de atributos
   function fitEq() {
     const eq = $('.eq', $('#cdlg')), cb = $('.cbody', $('#cdlg')); if (!eq || !cb) return;
     const room = () => cb.getBoundingClientRect().bottom - parseFloat(getComputedStyle(cb).paddingBottom) - eq.getBoundingClientRect().bottom - 6;
-    eq.style.setProperty('--rx', '0px');
+    eq.style.setProperty('--rx', '0px'); if (eq.classList.contains('focus')) return;
     const levels = Math.max(eq.className.match(/rows(\d)/)?.[1] | 0, 1) * 6;
     let rx = clamp(Math.floor(room() / levels * 10) / 10, 0, 14);
     eq.style.setProperty('--rx', rx + 'px');
@@ -837,6 +855,7 @@
     const fxRow = f => `<div class="vrow fx" title="${esc(f.k)} (fixo)"><span class="vl">${esc(lbl(f.k))}${f.p ? ' %' : ''}</span><span class="fv">${String(f.p ? f.v.toFixed(2).replace('.', ',') + '%' : f.v) + (f.u ? ' ' + f.u : '')}</span><span class="vp">fixo</span></div>`;
     return `<div class="vc${hasRec ? '' : ' simple'}" data-s="${esc(sl.id)}"><div class="vh"><span class="iico xs" title="${esc(sl.name)}">${slotIcon(sl)}</span>
       <b class="vn" title="${esc(sl.name)}">${esc(sl.name)}</b>${inline ? sel : ''}
+      <button class="focbtn${visSlots().length === 1 ? ' on' : ''}" data-sfocus="${esc(sl.id)}" aria-pressed="${visSlots().length === 1}" title="${visSlots().length === 1 ? 'Mostrar todos os itens' : 'Destacar só este item'}" aria-label="${visSlots().length === 1 ? 'Mostrar todos os itens' : 'Destacar só ' + esc(sl.name)}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
       ${fxo && !only ? `<button class="fxbtn" data-fxt aria-haspopup="true" title="Atributos fixos deste item (não mudam)">Fixos ${fxo.list.length}</button>` : ''}
       ${refino ? `<label class="vr" title="Refino (0 a 18)">+<input type="number" min="0" max="18" data-gl value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</div>
       ${inline ? '' : sel}
@@ -859,6 +878,9 @@
   }
   function updTotals() { const el = $('#eqTot'); if (el) el.innerHTML = totalsHTML(S.chars[curChar]); }
   function eqHTML(st) {
+    normEq();
+    const vis = visSlots(), partial = PARTS.some(([g]) => { const l = S.slots.filter(x => x.grp === g), h = l.filter(slotHidden).length; return h > 0 && h < l.length; });
+    if (partial) return `<div class="eq focus f${Math.min(vis.length, 5)}"><div class="fcards">${vis.map(x => slotHTML(x, st)).join('')}</div><div class="vc tot strip" id="eqTot">${totalsHTML(st)}</div></div>`;
     const grp = (g, t) => { const l = S.slots.filter(x => x.grp === g); return l.length && !S.eqHide[g] ? `<section class="vg g-${g}" style="--cols:${l.length}"><h5>${t}</h5><div class="vcards">${l.map(x => slotHTML(x, st)).join('')}</div></section>` : ''; };
     const flags = PARTS.filter(([k]) => S.eqHide[k]).map(([k]) => ' no-' + k).join('');
     const nrows = [!S.eqHide.armadura, !S.eqHide.arma || !S.eqHide.acessorio, !S.eqHide.titulo || !S.eqHide.joia].filter(Boolean).length;   // menos linhas → cards maiores
@@ -958,7 +980,9 @@
     if (pk) { curChar = pk.dataset.pick; renderChar(); $('#cswitch')?.focus(); return; }
     if (!t.closest('.cwho')) setSwitch(false);
     if (t.closest('#partBtn')) { setSwitch(false); setAttrMenu(false); setPartMenu($('#partMenu').hidden); return; }
-    if (t.closest('[data-partall]')) { S.eqHide = {}; save(); $('#partMenu').innerHTML = partMenuHTML(); $('#partBtn').innerHTML = partLabel(); refreshEq(); return; }
+    if (t.closest('[data-partall]')) { S.eqItems = {}; afterEqChange(); return; }
+    const fcb = t.closest('[data-sfocus]');
+    if (fcb) { setPartMenu(false); const id = fcb.dataset.sfocus, only = visSlots().length === 1 && !S.eqItems[id]; S.eqItems = {}; if (!only) for (const x of S.slots) if (x.id !== id) S.eqItems[x.id] = true; afterEqChange(); $(`[data-sfocus="${id}"]`)?.focus(); return; }
     if (!t.closest('.partwrap')) setPartMenu(false);
     if (t.closest('#attrBtn')) { setSwitch(false); setPartMenu(false); setAttrMenu($('#attrMenu').hidden); return; }
     const aa = t.closest('[data-attrall]');
@@ -1007,10 +1031,14 @@
     if (t.dataset.ccls !== undefined) { st.cls = +t.value; save(); refreshCharSub(); }
     if (t.dataset.cact !== undefined) { st.on = t.checked; save(); }
     if (t.dataset.gv !== undefined) { const c = t.closest('.vc'), x = limitVal(c.dataset.s, t.dataset.gv, readVal(t.value)); t.value = maskVal(x, !!t.dataset.pm); gearOf(c.dataset.s).v = Object.assign(gearOf(c.dataset.s).v || {}, x ? { [t.dataset.gv]: x } : {}); if (!x) delete gearOf(c.dataset.s).v[t.dataset.gv]; updCard(c); save(); }
-    if (t.dataset.part !== undefined) {
-      const k = t.dataset.part;
-      if (t.checked) delete S.eqHide[k]; else if (PARTS.filter(([q]) => !S.eqHide[q]).length > 1) S.eqHide[k] = true; else t.checked = true;   // sempre sobra uma parte visível
-      save(); $('#partBtn').innerHTML = partLabel(); refreshEq(); return;
+    if (t.dataset.pitem !== undefined) {
+      if (t.checked) delete S.eqItems[t.dataset.pitem]; else if (visSlots().length > 1) S.eqItems[t.dataset.pitem] = true; else t.checked = true;   // sempre sobra um item visível
+      afterEqChange(); return;
+    }
+    if (t.dataset.pgrp !== undefined) {
+      const l = S.slots.filter(x => x.grp === t.dataset.pgrp);
+      if (t.checked) l.forEach(x => delete S.eqItems[x.id]); else if (visSlots().some(x => x.grp !== t.dataset.pgrp)) l.forEach(x => { S.eqItems[x.id] = true; }); else t.checked = true;
+      afterEqChange(); return;
     }
     if (t.dataset.attr !== undefined) {
       const h = st.hideAttr = st.hideAttr || {}; if (t.checked) delete h[t.dataset.attr]; else h[t.dataset.attr] = true;
