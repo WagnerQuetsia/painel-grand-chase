@@ -1504,3 +1504,21 @@ thead th.task { padding-left: 22px; padding-right: 22px; }
 .dual .dp { overflow: visible; }
 .dual .dp > .scroll { border-radius: 0 0 14px 14px; }
 .dual .dhd .btn.active { border-color: var(--accent); }
+
+/* janela de confirmação própria */
+.cfmbox { width: min(440px, 100%); padding: 20px 22px 18px; display: block; overflow: visible; animation: cfmin .14s ease-out; }
+@keyframes cfmin { from { transform: translateY(6px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+.cfmh { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.cfmh h3 { margin: 0; font-size: 18px; }
+.cfmi { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 18px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); flex: none; }
+.cfmi.danger { background: var(--bad-bg); color: var(--bad); }
+.cfmt { margin: 0 0 14px; color: var(--muted); font-weight: 600; line-height: 1.5; white-space: pre-line; }
+.cfmin { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: 12.5px; font-weight: 800; color: var(--muted); }
+.cfmin input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; }
+.cfmin input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent); }
+.cfma { display: flex; justify-content: flex-end; gap: 10px; }
+.cfma .btn { padding: 8px 16px; }
+.cfma .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.cfma .btn.danger:hover { filter: brightness(1.1); }
+.cfm .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cfmbox { height: auto; min-height: 0; max-height: none; align-self: center; }

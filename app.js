@@ -1165,6 +1165,34 @@
     toast(msg, () => { S.done[sc].map = JSON.parse(snap); save(); renderTable(); });
   }
 
+  // ---------- Janela de confirmação própria (substitui confirm/prompt do navegador) ----------
+  // askDialog({ title, text, ok, cancel, danger, input: { label, placeholder, value, max } }) → true/false (ou texto digitado / null com input)
+  function askDialog(o) {
+    return new Promise(resolve => {
+      const prev = document.activeElement, bg = document.createElement('div');
+      bg.className = 'modal-bg open cfm'; bg.style.zIndex = 80;
+      bg.innerHTML = `<div class="cmodal cfmbox" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmD">
+        <div class="cfmh"><span class="cfmi${o.danger ? ' danger' : ''}" aria-hidden="true">${o.danger ? '!' : '?'}</span><h3 id="cfmT">${esc(o.title || 'Confirmar')}</h3></div>
+        <p id="cfmD" class="cfmt">${esc(o.text || '')}</p>
+        ${o.input ? `<label class="cfmin"><span>${esc(o.input.label || '')}</span><input type="text" id="cfmIn" maxlength="${o.input.max || 60}" placeholder="${esc(o.input.placeholder || '')}" value="${esc(o.input.value || '')}" autocomplete="off"></label>` : ''}
+        <div class="cfma"><button type="button" class="btn ghost" data-cno>${esc(o.cancel || 'Cancelar')}</button><button type="button" class="btn ${o.danger ? 'danger' : 'primary'}" data-cyes>${esc(o.ok || 'Confirmar')}</button></div></div>`;
+      document.body.appendChild(bg);
+      const yes = bg.querySelector('[data-cyes]'), no = bg.querySelector('[data-cno]'), inp = bg.querySelector('#cfmIn');
+      const done = v => { bg.remove(); try { prev?.focus?.(); } catch (_) {} resolve(v); };
+      const accept = () => done(o.input ? inp.value.trim() : true), cancel = () => done(o.input ? null : false);
+      bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-cno]')) cancel(); else if (e.target.closest('[data-cyes]')) accept(); });
+      bg.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+        else if (e.key === 'Enter' && (inp || e.target === yes)) { e.preventDefault(); accept(); }
+        else if (e.key === 'Tab') { const f = [...bg.querySelectorAll('input,button')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+      });
+      (inp || (o.danger ? no : yes)).focus(); inp?.select();
+    });
+  }
+  window.GCConfirm = o => askDialog(o);
+  const askClear = sc => askDialog({ title: `Desmarcar ${sc === 'weekly' ? 'semanais' : 'diárias'}?`, text: `Isso desmarca TODAS as missões ${sc === 'weekly' ? 'semanais' : 'diárias'} de todos os personagens.\n\nVocê poderá desfazer logo em seguida.`, ok: 'Desmarcar tudo', danger: true });
+
   // ---------- Eventos da tela principal ----------
   document.addEventListener('click', e => {
     const T = e.target;
@@ -1200,10 +1228,10 @@
       save(); renderTable(); return;
     }
     const dc = T.closest('[data-dclear]');
-    if (dc) { const sc = dc.dataset.dclear; if (!confirm(`Desmarcar TODAS as missões ${sc === 'weekly' ? 'semanais' : 'diárias'} de todos os personagens?\n\nVocê poderá desfazer logo em seguida.`)) return; withUndo(`${sc === 'weekly' ? 'Semanais' : 'Diárias'} limpas`, () => { S.done[sc].map = {}; }, sc); return; }
+    if (dc) { const sc = dc.dataset.dclear; askClear(sc).then(ok => { if (ok) withUndo(`${sc === 'weekly' ? 'Semanais' : 'Diárias'} limpas`, () => { S.done[sc].map = {}; }, sc); }); return; }
     const sa = T.closest('[data-setawk]');
     if (sa) { const [id, n] = sa.dataset.setawk.split(':'); S.chars[id].awk = +n; save(); renderChars(); $(`[data-setawk="${id}:${n}"]`)?.focus(); return; }
-    if (T.id === 'clearAll') { if (!confirm(`Desmarcar TODAS as missões ${scope === 'weekly' ? 'semanais' : 'diárias'} de todos os personagens?\n\nVocê poderá desfazer logo em seguida.`)) return; withUndo('Marcações do período limpas', () => { S.done[scope].map = {}; }); return; }
+    if (T.id === 'clearAll') { const sc = scope; askClear(sc).then(ok => { if (ok) withUndo('Marcações do período limpas', () => { S.done[sc].map = {}; }, sc); }); return; }
     const row = T.closest('[data-row]');
     if (row) {
       const sc = scOf(row), id = row.dataset.row, ts = liveTasks(sc).filter(t => !isHidden(t.id)), allDone = ts.every(t => isDone(sc, t.id, id));
@@ -1521,8 +1549,9 @@
     const sm = t.closest('[data-smove]');
     if (t.closest('[data-radd]')) {
       const sl = recSel(), sel = $('#rNew').value; let o = ATTRS.find(x => x.k === sel);
-      if (sel === '__c') { const nm = (prompt('Nome do atributo:') || '').trim().slice(0, 32); if (!nm) return; o = { k: nm, lo: 0, hi: 0 }; }
-      if (o && sl.rec.length < 12) { sl.rec.push({ k: o.k, lo: o.lo, hi: o.hi, p: !!o.p }); save(); renderSettings(); } return;
+      const add = o => { if (o && sl.rec.length < 12) { sl.rec.push({ k: o.k, lo: o.lo, hi: o.hi, p: !!o.p }); save(); renderSettings(); } };
+      if (sel === '__c') { askDialog({ title: 'Novo atributo', text: 'Dê um nome ao atributo personalizado.', input: { label: 'Nome do atributo', placeholder: 'Ex.: Resistência', max: 32 }, ok: 'Adicionar' }).then(nm => { if (nm) add({ k: nm.slice(0, 32), lo: 0, hi: 0 }); }); return; }
+      add(o); return;
     }
     const rd = t.closest('[data-rdel]');
     if (rd) { recSel().rec.splice(+rd.dataset.rdel, 1); save(); renderSettings(); return; }

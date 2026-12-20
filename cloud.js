@@ -115,7 +115,7 @@
       const ask = unsynced
         ? 'Atenção: há alterações que ainda NÃO foram enviadas para a nuvem e elas serão perdidas.\n\nSair apaga os dados deste navegador. Continuar?'
         : 'Sair apaga os dados deste navegador (eles continuam salvos na nuvem e voltam quando você entrar de novo). Continuar?';
-      if (!confirm(ask)) return false;
+      if (!(window.GCConfirm ? await window.GCConfirm({ title: 'Sair da conta?', text: ask, ok: 'Sair e apagar dados locais', danger: true }) : confirm(ask))) return false;
       clearTimeout(timer); timer = 0; setSess(null);
       WIPE.forEach(ldel); ldel(HB);
       status = 'off'; msg = ''; sentTo = ''; location.reload(); return true;
