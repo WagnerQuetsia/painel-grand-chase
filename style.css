@@ -72,7 +72,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ===== Tabela ===== */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .card.fill { flex: 1; min-height: 0; display: flex; }
-.scroll { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
+.scroll { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: auto;
   --rh: 24px;
   --cs: clamp(16px, calc(var(--rh) - 6px), 30px);
   --av: clamp(16px, calc(var(--rh) - 4px), 34px); }
@@ -1424,3 +1424,6 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .orow.dragging { opacity: .35; }
 .orow.drop-before { box-shadow: 0 -2px 0 var(--accent); } .orow.drop-after { box-shadow: 0 2px 0 var(--accent); }
 .opos { pointer-events: none; }
+/* sem recuo para a barra de rolagem: só aparece (sobreposta) quando realmente há rolagem */
+.scroll, .card.fill > .scroll { scrollbar-gutter: auto; }
+thead th.task { padding-left: 12px; padding-right: 12px; }

@@ -27,7 +27,7 @@
   ];
 
   const DEFAULTS = () => ({
-    v: 6,
+    v: 7,
     theme: 'aurora',
     // reset do servidor: horário + dia da semana (semanal) + fuso ('local' ou minutos a leste do UTC)
     reset: { hour: 0, minute: 0, weekDay: 1, tz: 'local' },
@@ -47,7 +47,7 @@
         { id: 'w3', name: 'CA' }, { id: 'w4', name: 'Torre' },
       ],
       daily: [
-        { id: 'd1', name: 'Claustro' }, { id: 'd2', name: 'Extinção' }, { id: 'd3', name: 'Fornalha' }, { id: 'd4', name: 'Altar' },
+        { id: 'd1', name: 'Claustro' }, { id: 'd2', name: 'Extinção' }, { id: 'd3', name: 'Fornalha' }, { id: 'd4', name: 'Altar' }, { id: 'd5', name: 'Berkas' },
       ],
     },
     done: { weekly: { key: 0, map: {} }, daily: { key: 0, map: {} } },
@@ -241,6 +241,8 @@
       if (carry) wd.vr = carry;
       for (const t of rots) { delete wd[t.id]; delete d.hidden[t.id]; }
     }
+    // v6→v7: nova missão diária "Berkas"
+    if ((+s.v || 1) < 7 && !d.tasks.daily.some(t => /^berkas$/i.test(t.name))) d.tasks.daily.push({ id: d.tasks.daily.some(t => t.id === 'd5') ? 'd5b' : 'd5', name: 'Berkas' });
     return d;
   }
   function save(silent) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* sem armazenamento: segue em memória */ } if (!silent && window.Cloud) window.Cloud.touch(); }
@@ -540,7 +542,7 @@
     const box = $('#tbl');
     box.style.setProperty('--n', Math.max(all.length, 1));
     // com colunas ocultas a tabela encolhe junto com o cartão (sem faixa vazia nem painel extra)
-    const snug = tasks.length < allTasks.length;
+    const snug = tasks.length > 0;
     box.parentElement.classList.toggle('snug', snug);
     box.style.width = snug ? `${NAMEW + Math.max(tasks.length, 1) * COLW}px` : '100%';
     box.innerHTML = !all.length ? `<div class="empty">Nenhum personagem ativo. Marque quem acompanhar no menu Personagens.</div>`
@@ -551,7 +553,7 @@
   }
 
 
-  const NAMEW = 190, COLW = 230;
+  const NAMEW = 170, COLW = 112;
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
   const clsName = id => clsList(id)[S.chars[id].cls] || '—';
