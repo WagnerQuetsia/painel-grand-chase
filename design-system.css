@@ -188,3 +188,30 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 }
 /* painéis lado a lado: a tabela preenche toda a largura do card */
 .dual .dtbl table { width: 100%; }
+
+/* ---------- Modal de configurações: linhas de missão/equipamento ---------- */
+/* a regra .trow (grade) de outra tela vazava para cá: aqui é sempre uma linha flexível */
+#modal .trow { display: flex; flex-wrap: wrap; align-items: center; grid-template-columns: none; gap: var(--s-2); padding: var(--s-2) 0; }
+#modal .card2 h4 + .trow { padding-top: 0; }
+#modal .trow .tname { flex: 1 1 160px; min-width: 0; }
+#modal .trow select.kind { flex: 0 0 132px; width: 132px; }
+#modal .tmv { display: flex; gap: var(--s-1); flex: none; }
+#modal .ib, #modal .ib.danger { width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-md); }
+#modal .ib svg { width: 16px; height: 16px; }
+#modal .sico { flex: none; width: var(--h-sm); height: var(--h-sm); display: grid; place-items: center; }
+#modal .upbtn { display: inline-flex; align-items: center; min-height: var(--h-sm); padding: 0 var(--s-3); font-size: var(--fs-xs); border-radius: var(--r-md); }
+#modal .rotbox { flex: 1 1 100%; margin-left: 0; padding: var(--s-3) var(--s-4); }
+#modal .rotbox .tsub { grid-template-columns: 160px minmax(0, 1fr); }
+#modal .rsel { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+#modal .rchip { min-height: var(--h-sm); padding: 0 var(--s-3); border-radius: 999px; }
+#modal .addbtn { min-height: var(--h-md); }
+#modal .dayseg button { min-height: var(--h-md); padding: 0; }
+#modal .card2 { padding: var(--s-4) var(--s-4); margin-bottom: var(--s-3); }
+#modal .card2 h4 { margin-bottom: var(--s-3); font-size: var(--fs-xs); }
+#modal .mtab { min-height: var(--h-md); }
+@media (max-width: 760px) {
+  #modal .rotbox .tsub { grid-template-columns: 1fr; }
+  #modal .trow select.kind { flex: 1 1 120px; width: auto; }
+}
+#modal .tmv { flex-direction: row; }
+#modal .rchip { display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-size: var(--fs-xs); font-weight: 800; }
