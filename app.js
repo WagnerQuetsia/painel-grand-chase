@@ -459,8 +459,9 @@
     if (route === 'personagens') {
       v.innerHTML = `
         <div class="head">
-          <div><h1>Personagens</h1><p>Clique em um personagem para abrir os detalhes · arraste os cartões para reordenar</p></div>
+          <div><h1>Personagens</h1><p>Clique em um personagem para abrir os detalhes</p></div>
           <div class="right">
+            <button class="btn small" data-oopen title="Alterar a ordem dos personagens">↕ Ordenar</button>
             <div class="seg" role="group" aria-label="Visualização">
               <button data-cview="cards">Cartões</button><button data-cview="mapa" title="Qualidade dos equipamentos de todos os personagens">Mapa de equipamentos</button>
             </div>
@@ -473,6 +474,7 @@
       <div class="head">
         <div><h1>Missões</h1><p id="sub"></p></div>
         <div class="right">
+          <button class="btn small" data-oopen title="Alterar a ordem dos personagens">↕ Ordenar</button>
           <div class="colswrap">
             <button class="btn small" id="colsBtn" aria-haspopup="true"></button>
             <div class="colsmenu" id="colsMenu" role="group" aria-label="Colunas visíveis"></div>
@@ -533,7 +535,6 @@
         return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
       }).join('');
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
-        <button class="grip" draggable="true" title="Arraste para reordenar (ou use ↑ ↓ com o foco aqui)" data-drag="${c.id}" aria-label="Reordenar ${esc(c.name)}">${GRIP}</button>
         ${avatar(c)}<button class="nm" data-row="${c.id}" title="Marcar/desmarcar todas as missões de ${esc(c.name)}">${esc(c.name)}</button></div></td>${cells}</tr>`;
     }).join('');
     const box = $('#tbl');
@@ -709,7 +710,7 @@
       const st = S.chars[c.id], info = INFO[c.id] || {}, q = charStats(c.id), w = missStats(c.id, 'weekly'), dl = missStats(c.id, 'daily');
       const strip = S.slots.map(sl => { const g = st.gear[sl.id], a = slotAvg(sl, g), has = g && (g.n || g.l || Object.keys(g.v || {}).length); return `<i class="${a != null ? tierOf(a) : fullNoRoll(sl, g) ? 'qf' : has ? 'qh' : 'q0'}" title="${esc(sl.name)}${a != null ? ': ' + Math.round(a * 100) + '%' : fullNoRoll(sl, g) ? ': atributos fixos' : has ? ': preenchido' : ': vazio'}"></i>`; }).join('');
       const mp = m => `<span class="mp${m.n && m.d === m.n ? ' ok' : ''}">${m.d}/${m.n}</span>`;
-      return `<div class="ccard ${st.on ? '' : 'off'}" data-id="${c.id}" data-open="${c.id}" draggable="true" tabindex="0" role="button" style="--cbg:${info.bg || '#888'};--cbd:${info.border || '#555'}" aria-label="Abrir detalhes de ${esc(c.name)}" title="Clique para abrir · arraste para reordenar">
+      return `<div class="ccard ${st.on ? '' : 'off'}" data-id="${c.id}" data-open="${c.id}" tabindex="0" role="button" style="--cbg:${info.bg || '#888'};--cbd:${info.border || '#555'}" aria-label="Abrir detalhes de ${esc(c.name)}" title="Clique para abrir os detalhes">
         <div class="ctop"><div class="cp">${avatar(c)}</div>
           <div class="cm"><b>${esc(c.name)}</b><span class="ccls">${esc(clsName(c.id))}</span>
             <div class="cbadges"><span class="bd">Lv. ${st.level}</span>${st.awk ? `<span class="bd aw a${st.awk}">D${st.awk}</span>` : ''}${st.on ? '' : '<span class="bd off">fora das missões</span>'}</div></div></div>
@@ -1149,11 +1150,7 @@
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.ccard')) { e.preventDefault(); openChar(e.target.dataset.open); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('th.task')) { e.preventDefault(); toggleColumn(e.target.dataset.task); }
-    const g = e.target.closest?.('.grip[data-drag]');
-    if (g && !g.disabled && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      e.preventDefault(); const id = g.dataset.drag;
-      if (moveStep(id, e.key === 'ArrowUp' ? -1 : 1, route === 'missoes')) { renderBody(); $(`.grip[data-drag="${id}"]`)?.focus(); }
-    }
+    if (e.key === 'Escape' && $('#odlg')?.classList.contains('open')) { closeOrder(); return; }
     if (e.key === 'Escape') {
       if ($('#cdlg').classList.contains('open')) { const cm = $('#cmenu'), am = $('#attrMenu'), pm = $('#partMenu'); if (cm && !cm.hidden) { setSwitch(false); $('#cswitch').focus(); } else if (pm && !pm.hidden) { setPartMenu(false); $('#partBtn').focus(); } else if (am && !am.hidden) { setAttrMenu(false); $('#attrBtn').focus(); } else closeChar(); }
       else if ($('#modal').classList.contains('open')) closeSettings();
@@ -1170,53 +1167,43 @@
     }
   });
 
-  document.addEventListener('dragstart', e => {
-    const g = e.target.closest?.('.grip[data-drag]'); if (!g) return;
-    dragId = g.dataset.drag; const tr = g.closest('tr');
-    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
-    try { e.dataTransfer.setDragImage(tr, 20, 10); } catch (_) {}
-    requestAnimationFrame(() => tr.classList.add('dragging'));
+  // ---------- Painel de ordenação (único lugar onde a ordem dos personagens muda) ----------
+  const OPRE = [['game', 'Ordem do jogo'], ['alpha', 'Alfabética (A → Z)'], ['level', 'Maior nível'], ['awk', 'Maior despertar'], ['saved', 'Minha ordem padrão']];
+  const refreshOrder = () => { if (route === 'itens') renderItems(); else if (route === 'personagens' || route === 'missoes') renderBody(); };
+  function orderHTML() {
+    const n = S.order.length, rows = Math.ceil(n / 2);
+    return `<div class="ohd"><h2 class="otitle">Ordem dos personagens</h2><button class="xbtn" data-oclose aria-label="Fechar">&times;</button></div>
+      <div class="obody"><p class="note" style="margin:0 0 10px">Use ↑ e ↓ para mover um personagem. A ordem vale para Missões, Personagens e Materiais, e só pode ser alterada aqui.</p>
+        <div class="otools"><label>Organizar por <select id="oPre">${OPRE.map(([v, t]) => `<option value="${v}"${v === 'saved' && !S.defaultOrder ? ' disabled' : ''}>${t}</option>`).join('')}</select></label>
+          <button class="btn small" data-opre>Aplicar</button><span class="sp"></span>
+          <button class="btn small ghost" data-osave title="Usa a ordem atual como padrão para “Minha ordem padrão”">Salvar como padrão</button></div>
+        <div class="olist" style="grid-template-rows:repeat(${rows},auto)">${S.order.map((id, i) => { const c = BYID[id]; return `<div class="orow${S.chars[id].on ? '' : ' off'}"><span class="opos">${i + 1}</span>${avatar(c)}<span class="onm">${esc(c.name)}<small>${esc(clsName(id))}</small></span>
+          <button class="obtn" data-omv="${id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir ${esc(c.name)}">↑</button><button class="obtn" data-omv="${id}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Descer ${esc(c.name)}">↓</button></div>`; }).join('')}</div></div>`;
+  }
+  function openOrder() {
+    let d = $('#odlg');
+    if (!d) { d = document.createElement('div'); d.className = 'modal-bg'; d.id = 'odlg'; d.innerHTML = '<div class="cmodal omodal" role="dialog" aria-modal="true" aria-label="Ordem dos personagens"></div>'; document.body.appendChild(d); }
+    d.firstChild.innerHTML = orderHTML(); d.classList.add('open'); d.querySelector('[data-omv]:not(:disabled)')?.focus();
+  }
+  const closeOrder = () => $('#odlg')?.classList.remove('open');
+  function applyPreset(mode) {
+    const cur = S.order.slice(), idx = id => cur.indexOf(id), game = CHARS.map(c => c.id);
+    const by = { game: () => game, saved: () => (S.defaultOrder || game),
+      alpha: () => cur.slice().sort((a, b) => BYID[a].name.localeCompare(BYID[b].name, 'pt-BR')),
+      level: () => cur.slice().sort((a, b) => S.chars[b].level - S.chars[a].level || idx(a) - idx(b)),
+      awk: () => cur.slice().sort((a, b) => S.chars[b].awk - S.chars[a].awk || idx(a) - idx(b)) };
+    S.order = by[mode]().slice(); save();
+  }
+  document.addEventListener('click', e => {
+    const t = e.target; if (!t.closest) return;
+    if (t.closest('[data-oopen]') || t.id === 'oOpen') { openOrder(); return; }
+    const d = $('#odlg'); if (!d || !d.classList.contains('open')) return;
+    if (t === d || t.closest('[data-oclose]')) { closeOrder(); return; }
+    const mv = t.closest('[data-omv]');
+    if (mv) { const [id, dir] = mv.dataset.omv.split(':'); if (moveStep(id, +dir, false)) { d.firstChild.innerHTML = orderHTML(); (d.querySelector(`[data-omv="${id}:${dir}"]:not(:disabled)`) || d.querySelector(`[data-omv="${id}:${-dir}"]`))?.focus(); refreshOrder(); } return; }
+    if (t.closest('[data-opre]')) { const m = $('#oPre').value; applyPreset(m); d.firstChild.innerHTML = orderHTML(); $('#oPre').value = m; refreshOrder(); toast('Ordem aplicada em todas as telas'); return; }
+    if (t.closest('[data-osave]')) { S.defaultOrder = S.order.slice(); save(); d.firstChild.innerHTML = orderHTML(); toast('Ordem atual salva como padrão'); }
   });
-  document.addEventListener('dragover', e => {
-    if (!dragId) return;
-    const tr = e.target.closest?.('tr[data-id]'); if (!tr) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-    const r = tr.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
-    document.querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
-    if (tr.dataset.id !== dragId) tr.classList.add(after ? 'drop-after' : 'drop-before');
-  });
-  document.addEventListener('drop', e => {
-    if (!dragId) return;
-    const tr = e.target.closest?.('tr[data-id]'); if (!tr) return;
-    e.preventDefault();
-    const r = tr.getBoundingClientRect();
-    moveBefore(dragId, tr.dataset.id, e.clientY > r.top + r.height / 2);
-    dragId = null; renderBody();
-  });
-  // reordenar cartões de personagem
-  let dragCard = null;
-  const clearCards = () => document.querySelectorAll('.ccard.dragging,.ccard.drop-l,.ccard.drop-r').forEach(x => x.classList.remove('dragging', 'drop-l', 'drop-r'));
-  document.addEventListener('dragstart', e => {
-    const c = e.target.closest?.('.ccard'); if (!c) return;
-    dragCard = c.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragCard);
-    requestAnimationFrame(() => c.classList.add('dragging'));
-  });
-  document.addEventListener('dragover', e => {
-    if (!dragCard) return;
-    const c = e.target.closest?.('.ccard'); if (!c) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-    const r = c.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
-    document.querySelectorAll('.drop-l,.drop-r').forEach(x => x.classList.remove('drop-l', 'drop-r'));
-    if (c.dataset.id !== dragCard) c.classList.add(right ? 'drop-r' : 'drop-l');
-  });
-  document.addEventListener('drop', e => {
-    if (!dragCard) return;
-    const c = e.target.closest?.('.ccard'); if (!c) return;
-    e.preventDefault();
-    const r = c.getBoundingClientRect(); moveBefore(dragCard, c.dataset.id, e.clientX > r.left + r.width / 2);
-    dragCard = null; renderCards();
-  });
-  document.addEventListener('dragend', () => { dragCard = null; clearCards(); });
 
   // reordenar colunas de missão arrastando o cabeçalho
   let dragTask = null;
@@ -1387,14 +1374,8 @@
         ${S.slots.length ? recHTML() : ''}
         <p class="note">Cada personagem guarda, por espaço, o nome do item, o aprimoramento (+N) e os atributos. O botão <b>Ícone</b> troca o desenho padrão por uma imagem sua (por exemplo, o ícone do item do Vazio). Remover um espaço apenas o esconde das telas.</p>`,
       ordem: () => `
-        <p class="lead">A ordem é única: mudar em qualquer tela (arrastando ou com ↑ ↓) vale para Missões semanais, diárias e Personagens. Aqui você define a <b>ordem padrão</b>.</p>
-        <div class="card2"><h4>Organizar por</h4>
-          <div class="presets">${[['game', 'Ordem do jogo', 'Por lançamento'], ['alpha', 'Alfabética', 'A → Z'], ['level', 'Maior nível', 'Do mais alto ao mais baixo'], ['awk', 'Maior despertar', 'D2 → D1 → sem'], ['saved', 'Minha ordem padrão', S.defaultOrder ? 'A que você salvou' : 'Ainda não salva']].map(([v, n, d]) => `
-            <label class="pcard"><input type="radio" name="oPreset" value="${v}" ${oPick === v ? 'checked' : ''} ${v === 'saved' && !S.defaultOrder ? 'disabled' : ''}><b>${n}</b><small>${d}</small></label>`).join('')}</div>
-          <div class="actions"><button class="btn primary" id="oApply">Aplicar agora</button></div></div>
-        <div class="card2"><h4>Ordem padrão personalizada</h4>
-          <p class="note" style="margin-top:0">${S.defaultOrder ? 'Você tem uma ordem padrão salva. O botão “Restaurar ordem padrão” do menu Personagens volta para ela.' : 'Sem padrão salvo: “Restaurar ordem padrão” volta à ordem do jogo.'}</p>
-          <div class="actions"><button class="btn" id="oSave">Salvar a ordem atual como padrão</button></div></div>
+        <p class="lead">A ordem dos personagens é única e vale para Missões, Personagens e Materiais. Ela só pode ser alterada no painel de ordenação, com os botões ↑ e ↓.</p>
+        <div class="actions"><button class="btn primary" id="oOpen">Abrir painel de ordenação</button></div>
         <p class="note">Nível, despertar e quem aparece nas missões ficam no menu <b>Personagens</b>.</p>`,
       backup: () => `
         <p class="lead">Os dados ficam só neste navegador. Copie o texto para guardar um backup, ou cole um backup e importe.</p>
@@ -1430,17 +1411,6 @@
       const [sc, id, d] = tm.dataset.tmove.split(':'), l = S.tasks[sc], i = l.findIndex(x => x.id === id), j = i + +d;
       if (i >= 0 && l[j]) { [l[i], l[j]] = [l[j], l[i]]; save(); renderSettings(); }
       return;
-    }
-    if (t.id === 'oSave') { S.defaultOrder = S.order.slice(); save(); renderSettings(); toast('Ordem atual salva como padrão'); return; }
-    if (t.id === 'oApply') {
-      const mode = $('input[name=oPreset]:checked')?.value; if (!mode) return;
-      oPick = mode;
-      const cur = S.order.slice(), idx = id => cur.indexOf(id), game = CHARS.map(c => c.id);
-      const by = { game: () => game, saved: () => (S.defaultOrder || game),
-        alpha: () => cur.slice().sort((a, b) => BYID[a].name.localeCompare(BYID[b].name, 'pt-BR')),
-        level: () => cur.slice().sort((a, b) => S.chars[b].level - S.chars[a].level || idx(a) - idx(b)),
-        awk: () => cur.slice().sort((a, b) => S.chars[b].awk - S.chars[a].awk || idx(a) - idx(b)) };
-      S.order = by[mode]().slice(); save(); toast('Ordem aplicada em todas as telas'); return;
     }
     const sm = t.closest('[data-smove]');
     if (t.closest('[data-radd]')) {

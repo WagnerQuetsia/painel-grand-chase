@@ -1377,3 +1377,28 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .cgrid.wide .cqt { flex-direction: row; align-items: baseline; gap: 8px; width: 100%; }
 .cgrid.wide .cmis, .cgrid.wide .cmis span { white-space: nowrap; }
 .cgrid.wide .cmis { flex-wrap: nowrap; }
+
+/* painel de ordenação */
+.omodal { width: min(760px, 100%); }
+.omodal .otitle { margin: 0; font-size: 18px; }
+.obody { padding: 14px 18px 18px; overflow: auto; }
+.otools { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.otools .sp { flex: 1; }
+.otools select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; padding: 5px 8px; margin-left: 6px; }
+.olist { display: grid; grid-auto-flow: column; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+.orow { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); min-width: 0; }
+.orow.off { opacity: .6; }
+.orow img, .orow .ph { width: 30px; height: 30px; border-radius: 8px; flex: none; }
+.opos { width: 22px; text-align: right; font-size: 12px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.onm { flex: 1; min-width: 0; font-weight: 800; font-size: 13.5px; display: flex; flex-direction: column; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.onm small { font-size: 11px; color: var(--muted); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.obtn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; flex: none; }
+.obtn:hover:not(:disabled), .obtn:focus-visible { color: var(--accent); border-color: var(--accent); }
+.obtn:disabled { opacity: .25; cursor: not-allowed; }
+.omodal { display: flex; flex-direction: column; }
+.ohd { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); flex: none; }
+.omodal select { width: auto; }
+.olist { gap: 3px 14px; } .orow { padding: 2px 6px; }
+.orow img, .orow .ph { width: 28px; height: 28px; }
+.obtn { width: 28px; height: 28px; font-size: 15px; }
+.obody { padding: 10px 18px 14px; } .otools { margin-bottom: 8px; } .ohd { padding: 8px 18px; }
