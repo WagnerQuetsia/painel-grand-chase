@@ -23,7 +23,7 @@
     const p = new URLSearchParams(h);
     history.replaceState(null, '', location.pathname + location.search);
     if (p.get('error')) { authErr = p.get('error_description') || p.get('error'); return true; }
-    sess = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: now() + (+p.get('expires_in') || 3600) * 1000, user: null };
+    sess = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: +p.get('expires_at') ? +p.get('expires_at') * 1000 : now() + (+p.get('expires_in') || 3600) * 1000, user: null };
     lset(SK, JSON.stringify(sess)); status = 'idle'; return true;
   }
   readHash();
@@ -36,18 +36,23 @@
     const t = await r.text(); return t ? JSON.parse(t) : null;
   }
   function setSess(s) { sess = s; if (s) lset(SK, JSON.stringify(s)); else ldel(SK); }
-  async function token() {
+  async function token(force) {
     if (!sess) return null;
-    if (sess.expires_at - now() > 60000) return sess.access_token;
+    if (!force && sess.expires_at - now() > 60000) return sess.access_token;
     try {
       const j = await api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: sess.refresh_token }) });
       setSess({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: now() + (j.expires_in || 3600) * 1000, user: sess.user || (j.user && { id: j.user.id, email: j.user.email }) });
-    } catch (e) { if (e.status >= 400 && e.status < 500) { setSess(null); status = 'off'; msg = 'Sessão expirada. Entre de novo.'; changed(); } throw e; }
+    } catch (e) { if (e.status >= 400 && e.status < 500) { clearTimeout(timer); timer = 0; setSess(null); status = 'off'; msg = 'Sessão expirada. Entre de novo.'; changed(); } throw e; }
     return sess && sess.access_token;
+  }
+  // chamada autenticada: se o servidor recusar por token vencido/inválido, renova o token e tenta de novo uma vez
+  async function authed(path, opt) {
+    try { return await api(path, opt, await token()); }
+    catch (e) { if ((e.status === 401 || e.status === 403) && /jwt|expired/i.test(e.message) && sess) return api(path, opt, await token(true)); throw e; }
   }
   async function me() {
     if (sess && sess.user && sess.user.id) return sess.user;
-    const u = await api('/auth/v1/user', {}, await token());
+    const u = await authed('/auth/v1/user', {});
     setSess({ ...sess, user: { id: u.id, email: u.email } }); return sess.user;
   }
 
@@ -57,13 +62,13 @@
   const pending = () => !!timer;
   function modalOpen() { return !!document.querySelector('.modal-bg.open'); }
   async function pull() {
-    const u = await me(), rows = await api('/rest/v1/paineis?select=dados&user_id=eq.' + encodeURIComponent(u.id), {}, await token());
+    const u = await me(), rows = await authed('/rest/v1/paineis?select=dados&user_id=eq.' + encodeURIComponent(u.id), {});
     return rows && rows[0] ? rows[0].dados : null;
   }
   async function push() {
     const u = await me(), snap = lget(DATA); if (!snap) return;
     const dados = JSON.parse(snap); dados._ts = localTs() || now();
-    await api('/rest/v1/paineis?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: u.id, dados }) }, await token());
+    await authed('/rest/v1/paineis?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: u.id, dados }) });
   }
   async function run(fn) {
     if (!sess || busy) return false; busy = true; status = 'sync'; changed();
