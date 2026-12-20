@@ -1402,3 +1402,12 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .orow img, .orow .ph { width: 28px; height: 28px; }
 .obtn { width: 28px; height: 28px; font-size: 15px; }
 .obody { padding: 10px 18px 14px; } .otools { margin-bottom: 8px; } .ohd { padding: 8px 18px; }
+/* lista em 1 coluna */
+.omodal { width: min(520px, 100%); max-height: 94vh; }
+.olist { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; padding-right: 2px; }
+.obody { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.orow { padding: 1px 8px; flex: none; }
+.orow img, .orow .ph { width: 26px; height: 26px; }
+.obtn { width: 28px; height: 26px; }
+.onm { flex-direction: row; align-items: baseline; gap: 8px; }
+.omodal { width: min(580px, 100%); } .otools .btn { white-space: nowrap; }

@@ -1177,7 +1177,7 @@
         <div class="otools"><label>Organizar por <select id="oPre">${OPRE.map(([v, t]) => `<option value="${v}"${v === 'saved' && !S.defaultOrder ? ' disabled' : ''}>${t}</option>`).join('')}</select></label>
           <button class="btn small" data-opre>Aplicar</button><span class="sp"></span>
           <button class="btn small ghost" data-osave title="Usa a ordem atual como padrão para “Minha ordem padrão”">Salvar como padrão</button></div>
-        <div class="olist" style="grid-template-rows:repeat(${rows},auto)">${S.order.map((id, i) => { const c = BYID[id]; return `<div class="orow${S.chars[id].on ? '' : ' off'}"><span class="opos">${i + 1}</span>${avatar(c)}<span class="onm">${esc(c.name)}<small>${esc(clsName(id))}</small></span>
+        <div class="olist">${S.order.map((id, i) => { const c = BYID[id]; return `<div class="orow${S.chars[id].on ? '' : ' off'}"><span class="opos">${i + 1}</span>${avatar(c)}<span class="onm">${esc(c.name)}<small>${esc(clsName(id))}</small></span>
           <button class="obtn" data-omv="${id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir ${esc(c.name)}">↑</button><button class="obtn" data-omv="${id}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Descer ${esc(c.name)}">↓</button></div>`; }).join('')}</div></div>`;
   }
   function openOrder() {
