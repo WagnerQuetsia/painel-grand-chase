@@ -1235,7 +1235,9 @@
     const row = T.closest('[data-row]');
     if (row) {
       const sc = scOf(row), id = row.dataset.row, ts = liveTasks(sc).filter(t => !isHidden(t.id)), allDone = ts.every(t => isDone(sc, t.id, id));
-      withUndo(`${BYID[id].name}: ${allDone ? 'desmarcado' : 'tudo marcado'}`, () => ts.forEach(t => setDone(sc, t.id, id, !allDone)), sc); return;
+      const nm = BYID[id].name, per = sc === 'weekly' ? 'semanais' : 'diárias';
+      askDialog({ title: allDone ? `Desmarcar ${nm}?` : `Marcar ${nm}?`, text: allDone ? `Isso desmarca todas as missões ${per} visíveis de ${nm}.\n\nVocê poderá desfazer logo em seguida.` : `Isso marca todas as missões ${per} visíveis de ${nm} como concluídas.\n\nVocê poderá desfazer logo em seguida.`, ok: allDone ? 'Desmarcar tudo' : 'Marcar tudo', danger: allDone })
+        .then(ok => { if (ok) withUndo(`${nm}: ${allDone ? 'desmarcado' : 'tudo marcado'}`, () => ts.forEach(t => setDone(sc, t.id, id, !allDone)), sc); }); return;
     }
     if (T.closest('#openSettings')) openSettings();
   });
@@ -1369,7 +1371,9 @@
 
   function toggleColumn(tid, sc = scope) {
     const all = activeChars(), allDone = all.every(c => isDone(sc, tid, c.id)), name = S.tasks[sc].find(t => t.id === tid)?.name || '';
-    withUndo(`${name}: ${allDone ? 'coluna desmarcada' : 'todos marcados'}`, () => all.forEach(c => setDone(sc, tid, c.id, !allDone)), sc);
+    const per = sc === 'weekly' ? 'semanal' : 'diária';
+    askDialog({ title: allDone ? `Desmarcar «${name}»?` : `Marcar «${name}»?`, text: allDone ? `Isso desmarca a missão ${per} «${name}» de todos os personagens.\n\nVocê poderá desfazer logo em seguida.` : `Isso marca a missão ${per} «${name}» como concluída para todos os personagens.\n\nVocê poderá desfazer logo em seguida.`, ok: allDone ? 'Desmarcar todos' : 'Marcar todos', danger: allDone })
+      .then(ok => { if (ok) withUndo(`${name}: ${allDone ? 'coluna desmarcada' : 'todos marcados'}`, () => all.forEach(c => setDone(sc, tid, c.id, !allDone)), sc); });
   }
   document.addEventListener('mouseover', e => { if (route !== 'missoes') return; const td = e.target.closest('#tbl tbody td'); setHc(td && td.cellIndex > 0 ? td.cellIndex : -1); });
 
