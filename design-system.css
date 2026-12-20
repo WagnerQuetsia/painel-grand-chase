@@ -186,3 +186,5 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
   .ctrls { gap: var(--s-2); }
   .cnav { position: absolute; top: var(--s-2); right: var(--s-2); }
 }
+/* painéis lado a lado: a tabela preenche toda a largura do card */
+.dual .dtbl table { width: 100%; }
