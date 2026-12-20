@@ -1452,3 +1452,15 @@ thead th.task { padding-left: 12px; padding-right: 12px; }
 .cbody:has(.eq.focus) { display: flex; flex-direction: column; }
 .cbody:has(.eq.focus) .cpane { display: flex; flex-direction: column; }
 .cbody:has(.eq.focus) .eq.focus { flex: 1 1 auto; }
+
+/* cabeçalho do card: o botão de destaque vira um selo sobre o ícone (não tira espaço do nome/menu) */
+.vh { position: relative; }
+.vh .focbtn { position: absolute; left: 1.45em; top: -.7em; margin: 0; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); opacity: 0; z-index: 2; }
+.vh .focbtn svg { width: .95em; height: .95em; }
+.vc:hover .focbtn, .focbtn:focus-visible { opacity: 1; }
+.vh .focbtn.on { opacity: 1; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.vh .vsel.in, .cmodal .vh select.vsel.in { min-width: 4.8em; }
+.vh .vn { flex: 0 0 auto; max-width: 55%; }
+/* contador do filtro com largura fixa: a barra de controles não se desloca ao filtrar/destacar */
+#partBtn b, #attrBtn b { display: inline-block; min-width: 3.1em; text-align: center; font-variant-numeric: tabular-nums; }
+#partBtn b, #attrBtn b { min-width: 4em; }
