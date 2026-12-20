@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel Grand Chase Classic</title>
+<meta name="claude:search" content="Painel de controle pessoal para Grand Chase Classic: uma tabela de personagens por missões semanais e diárias com marcação de concluído, contagem de pendências e contagem regressiva do reset. Visual escuro de dashboard de jogo com retratos dos personagens e três temas. Também conhecido como tracker de dailies/weeklies ou checklist de missões de MMO.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">Grand Chase<small>Painel de controle</small></div>
+    <nav id="nav" aria-label="Módulos"></nav>
+    <div class="spacer"></div>
+    <button class="nav" id="openSettings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+      Configurações
+    </button>
+  </aside>
+  <main class="main" id="view"></main>
+</div>
+
+<div id="tip" role="tooltip"></div>
+<div id="toast" role="status"></div>
+<div class="modal-bg" id="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <nav class="mnav" id="mnav" aria-label="Seções das configurações"></nav>
+    <section class="mmain">
+      <header>
+        <h2 id="mtitle">Configurações</h2>
+        <button class="xbtn" id="closeModal" aria-label="Fechar configurações" title="Fechar (Esc)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div class="body" id="modalBody"></div>
+      <footer class="mfoot">As alterações são salvas automaticamente neste navegador · <kbd>Esc</kbd> fecha</footer>
+    </section>
+  </div>
+</div>
+
+<div class="modal-bg" id="cdlg">
+  <div class="cmodal" role="dialog" aria-modal="true" aria-labelledby="ctitle">
+    <div class="cbody" id="cbody"></div>
+  </div>
+</div>
+
+<script src="portraits.js"></script>
+<script src="item-icons.js"></script>
+<script src="chars-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
