@@ -100,7 +100,18 @@
       await api('/auth/v1/otp?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: JSON.stringify({ email, create_user: true }) });
       sentTo = email; changed();
     },
-    signOut() { clearTimeout(timer); timer = 0; setSess(null); status = 'off'; msg = ''; sentTo = ''; changed(); },
+    // sair = desconectar E apagar a cópia local deste navegador (para o próximo a entrar não herdar estes dados)
+    async signOut() {
+      let unsynced = pending() || status === 'err' || status === 'offline';
+      if (pending()) { clearTimeout(timer); timer = 0; if (!(await run(push))) unsynced = true; else unsynced = false; }
+      const ask = unsynced
+        ? 'Atenção: há alterações que ainda NÃO foram enviadas para a nuvem e elas serão perdidas.\n\nSair apaga os dados deste navegador. Continuar?'
+        : 'Sair apaga os dados deste navegador (eles continuam salvos na nuvem e voltam quando você entrar de novo). Continuar?';
+      if (!confirm(ask)) return false;
+      clearTimeout(timer); timer = 0; setSess(null);
+      for (const k of [DATA, TSK, BAK, 'gcpanel.linked', 'gcpanel.lastBackup']) ldel(k);
+      status = 'off'; msg = ''; sentTo = ''; location.reload(); return true;
+    },
   };
   window.Cloud = L;
 
@@ -118,7 +129,7 @@
   function dlgBody() {
     const u = sess && sess.user;
     if (sess) return `<div class="adh"><h2>Conta</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <p class="am">Conectado${u && u.email ? ' como <b>' + esc(u.email) + '</b>' : ''}. Seus dados são salvos na nuvem e aparecem em qualquer aparelho em que você entrar.</p>
+      <p class="am">Conectado${u && u.email ? ' como <b>' + esc(u.email) + '</b>' : ''}. Seus dados são salvos na nuvem e aparecem em qualquer aparelho em que você entrar. Ao sair, os dados deste navegador são apagados (continuam na nuvem).</p>
       <p class="am st ${status}">${{ sync: 'Sincronizando…', ok: 'Sincronizado' + (lastOk ? ' às ' + new Date(lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''), err: msg, offline: msg, idle: 'Conectado' }[status] || ''}</p>
       <div class="aact"><button class="btn" data-async>Sincronizar agora</button><button class="btn ghost" data-aout>Sair</button></div>`;
     return `<div class="adh"><h2>Entrar para sincronizar</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -142,7 +153,7 @@
     d.addEventListener('click', async e => {
       const t = e.target;
       if (t.closest('[data-aclose]')) closeDlg();
-      else if (t.closest('[data-aout]')) { L.signOut(); closeDlg(); }
+      else if (t.closest('[data-aout]')) { if (await L.signOut()) closeDlg(); }
       else if (t.closest('[data-aagain]')) { sentTo = ''; changed(); }
       else if (t.closest('[data-async]')) sync();
       else if (t.closest('[data-asend]')) {
