@@ -140,7 +140,7 @@
   let S = load();
   let scope = 'weekly';
   let route = 'missoes';
-  let colsOpen = false;
+  let colsOpen = false, pcolsOpen = null;   // pcolsOpen: painel (weekly|daily) com o menu de colunas aberto, no modo lado a lado
 
   function load() {
     const d = DEFAULTS();
@@ -573,7 +573,8 @@
       $('.dual').innerHTML = shown.map(sc => {
         const P = tblParts(sc), hid = P.allTasks.length - P.tasks.length;
         return `<div class="card fill snug dp" data-sc="${sc}"><div class="dhd"><b>${sc === 'weekly' ? 'Semanais' : 'Diárias'}</b><span class="dsub" data-dsub="${sc}"></span><span class="sp"></span>
-          ${hid ? `<button class="btn small ghost" data-showall title="Mostrar as colunas ocultas">Mostrar colunas (${hid})</button>` : ''}${shown.length > 1 ? `<button class="btn small ghost" data-pvhide="${sc}" title="Ocultar este painel (reative em Painéis no topo)" aria-label="Ocultar painel">${EYE_OFF}</button>` : ''}<button class="btn small ghost" data-dclear="${sc}" title="Desmarcar todas as missões deste período">Desmarcar tudo</button></div>
+          <div class="colswrap pcw"><button class="btn small${hid ? ' active' : ''}" data-pcols="${sc}" aria-haspopup="true" aria-expanded="${pcolsOpen === sc}" title="Escolher quais colunas aparecem">Colunas <b>${P.tasks.length}/${P.allTasks.length}</b> ▾</button>
+            <div class="colsmenu${pcolsOpen === sc ? ' open' : ''}" role="group" aria-label="Colunas visíveis"><div class="mh">Colunas visíveis</div>${P.allTasks.map(t => `<div class="mi"><label><input type="checkbox" data-colt="${esc(t.id)}" ${isHidden(t.id) ? '' : 'checked'}> ${esc(tname(t))}</label><button data-solo="${esc(t.id)}" title="Mostrar só esta coluna">só</button></div>`).join('')}<div class="mf"><button class="btn small" data-showall ${hid ? '' : 'disabled'}>Mostrar todas</button></div></div></div>${shown.length > 1 ? `<button class="btn small ghost" data-pvhide="${sc}" title="Ocultar este painel (reative em Painéis no topo)" aria-label="Ocultar painel">${EYE_OFF}</button>` : ''}<button class="btn small ghost" data-dclear="${sc}" title="Desmarcar todas as missões deste período">Desmarcar tudo</button></div>
           <div class="scroll dtbl" style="width:${P.width}px;--n:${Math.max(P.all.length, 1)}">${P.html}</div></div>`;
       }).join('');
       updateSub(); fit(); return;
@@ -1168,6 +1169,9 @@
   document.addEventListener('click', e => {
     const T = e.target;
     if (colsOpen && !T.closest('.colswrap')) { colsOpen = false; renderCols(); }
+    if (pcolsOpen && !T.closest('.pcw')) { pcolsOpen = null; document.querySelectorAll('.pcw .colsmenu.open').forEach(m => m.classList.remove('open')); }
+    const pc = T.closest('[data-pcols]');
+    if (pc) { pcolsOpen = pcolsOpen === pc.dataset.pcols ? null : pc.dataset.pcols; renderTable(); return; }
     const ms = T.closest('[data-msort]');
     if (ms) { mapSort = ms.dataset.msort; renderMap(); return; }
     const cv = T.closest('[data-cview]');
@@ -1186,7 +1190,7 @@
     const th = T.closest('th.task');
     if (th) { hideTip(); toggleColumn(th.dataset.task, scOf(th)); return; }
     const solo = T.closest('[data-solo]');
-    if (solo) { S.hidden = {}; for (const t of liveTasks(scope)) if (t.id !== solo.dataset.solo) S.hidden[t.id] = true; save(); renderTable(); return; }
+    if (solo) { const sc = scOf(solo); for (const t of liveTasks(sc)) { if (t.id !== solo.dataset.solo) S.hidden[t.id] = true; else delete S.hidden[t.id]; } save(); renderTable(); return; }
     if (T.closest('[data-showall]')) { for (const t of S.tasks[scOf(T)]) delete S.hidden[t.id]; save(); renderTable(); return; }
     const pv = T.closest('[data-pvis]'), ph = T.closest('[data-pvhide]');
     if (pv || ph) {
@@ -1196,10 +1200,10 @@
       save(); renderTable(); return;
     }
     const dc = T.closest('[data-dclear]');
-    if (dc) { const sc = dc.dataset.dclear; withUndo(`${sc === 'weekly' ? 'Semanais' : 'Diárias'} limpas`, () => { S.done[sc].map = {}; }, sc); return; }
+    if (dc) { const sc = dc.dataset.dclear; if (!confirm(`Desmarcar TODAS as missões ${sc === 'weekly' ? 'semanais' : 'diárias'} de todos os personagens?\n\nVocê poderá desfazer logo em seguida.`)) return; withUndo(`${sc === 'weekly' ? 'Semanais' : 'Diárias'} limpas`, () => { S.done[sc].map = {}; }, sc); return; }
     const sa = T.closest('[data-setawk]');
     if (sa) { const [id, n] = sa.dataset.setawk.split(':'); S.chars[id].awk = +n; save(); renderChars(); $(`[data-setawk="${id}:${n}"]`)?.focus(); return; }
-    if (T.id === 'clearAll') { withUndo('Marcações do período limpas', () => { S.done[scope].map = {}; }); return; }
+    if (T.id === 'clearAll') { if (!confirm(`Desmarcar TODAS as missões ${scope === 'weekly' ? 'semanais' : 'diárias'} de todos os personagens?\n\nVocê poderá desfazer logo em seguida.`)) return; withUndo('Marcações do período limpas', () => { S.done[scope].map = {}; }); return; }
     const row = T.closest('[data-row]');
     if (row) {
       const sc = scOf(row), id = row.dataset.row, ts = liveTasks(sc).filter(t => !isHidden(t.id)), allDone = ts.every(t => isDone(sc, t.id, id));
@@ -1233,6 +1237,7 @@
     if (e.key === 'Escape') {
       if ($('#cdlg').classList.contains('open')) { const cm = $('#cmenu'), am = $('#attrMenu'), pm = $('#partMenu'); if (cm && !cm.hidden) { setSwitch(false); $('#cswitch').focus(); } else if (pm && !pm.hidden) { setPartMenu(false); $('#partBtn').focus(); } else if (am && !am.hidden) { setAttrMenu(false); $('#attrBtn').focus(); } else closeChar(); }
       else if ($('#modal').classList.contains('open')) closeSettings();
+      else if (pcolsOpen) { pcolsOpen = null; renderTable(); }
       else if (colsOpen) { colsOpen = false; renderCols(); $('#colsBtn')?.focus(); }
     }
     const dlg = [$('#cdlg'), $('#modal')].find(m => m.classList.contains('open'));

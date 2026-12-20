@@ -1500,3 +1500,7 @@ thead th.task { padding-left: 22px; padding-right: 22px; }
 .cell.todo:hover { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
 .cell.done:hover { background: color-mix(in srgb, #3ddc97 16%, transparent); }
 .cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dual .pcw .colsmenu { left: auto; right: 0; z-index: 40; }
+.dual .dp { overflow: visible; }
+.dual .dp > .scroll { border-radius: 0 0 14px 14px; }
+.dual .dhd .btn.active { border-color: var(--accent); }
