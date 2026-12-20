@@ -367,19 +367,19 @@
   const HAMMER = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-3 3-6-6zM12 8L4 16l4 4 8-8"/></svg>';
   function cellRes(r, cfg) {
     const pct = Math.round((r.rest / cfg.need) * 100);
-    return `<span class="ipt">${r.empty ? '<span class="i0">—</span>' : `<b>${r.total}</b><small>/${cfg.need}</small>`}</span><span class="ipb${pct >= 75 && !r.full ? ' near' : ''}"><i style="width:${r.empty ? 0 : pct}%"></i></span>`;
+    return `<span class="ipt">${r.empty ? '<span class="i0">—</span>' : `${r.full ? `<span class="ifull" title="${r.full} peça${r.full === 1 ? '' : 's'} completa${r.full === 1 ? '' : 's'} para forjar">${r.full}×</span>` : ''}<b>${r.rest}</b><small>/${cfg.need}</small>`}</span><span class="ipb${pct >= 75 && !r.full ? ' near' : ''}"><i style="width:${r.empty ? 0 : pct}%"></i></span>`;
   }
   function refreshCell(id, k) {
     const cfg = S.itemCfg[k], r = fragCalc((S.items[id] || {})[k], cfg), el = $('#fr-' + id + '-' + k), fb = $('#fb-' + id + '-' + k);
     if (!el) return;
     el.innerHTML = cellRes(r, cfg); el.title = fragTitle(r, cfg); el.classList.toggle('can', r.full > 0);
-    fb.disabled = r.full < 1; fb.title = r.full ? `Forjar 1 (consome ${cfg.need})` : 'Sem peça completa para forjar';
+    fb.disabled = r.full < 1; fb.title = r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar';
   }
   function itemRowHTML(id) {
     const c = BYID[id];
     return `<div class="trow${(S.items[id] && Object.keys(S.items[id]).length) ? ' has' : ''}"><span class="ich">${avatar(c)}<b>${esc(c.name)}</b></span>${ITEM_COLS.map(col => {
       const t = (S.items[id] || {})[col.k] || '', cfg = S.itemCfg[col.k], r = fragCalc(t, cfg);
-      return `<div class="icell"><input class="fin" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0" data-ch="${id}" data-k="${col.k}" value="${esc(t)}" aria-label="${col.label} de ${esc(c.name)}"><span class="ipg${r.full > 0 ? ' can' : ''}" id="fr-${id}-${col.k}" title="${esc(fragTitle(r, cfg))}">${cellRes(r, cfg)}</span><button type="button" class="ifg" id="fb-${id}-${col.k}" data-forge="${id}.${col.k}" ${r.full > 0 ? '' : 'disabled'} title="${r.full ? `Forjar 1 (consome ${cfg.need})` : 'Sem peça completa para forjar'}" aria-label="Forjar ${col.label}">${HAMMER}</button></div>`;
+      return `<div class="icell"><input class="fin" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0" data-ch="${id}" data-k="${col.k}" value="${esc(t)}" aria-label="${col.label} de ${esc(c.name)}"><span class="ipg${r.full > 0 ? ' can' : ''}" id="fr-${id}-${col.k}" title="${esc(fragTitle(r, cfg))}">${cellRes(r, cfg)}</span><button type="button" class="ifg" id="fb-${id}-${col.k}" data-forge="${id}.${col.k}" ${r.full > 0 ? '' : 'disabled'} title="${r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar'}" aria-label="Forjar ${col.label}">${HAMMER}</button></div>`;
     }).join('')}</div>`;
   }
   function renderItems() {
