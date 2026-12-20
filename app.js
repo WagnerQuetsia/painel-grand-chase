@@ -544,7 +544,7 @@
     }).join('');
     const html = !all.length ? `<div class="empty">Nenhum personagem ativo. Marque quem acompanhar no menu Personagens.</div>`
       : !tasks.length ? `<div class="empty">Todas as colunas estão ocultas.<br><button class="btn small" data-showall style="margin-top:12px">Mostrar todas</button></div>`
-      : `<table><colgroup><col style="width:${NAMEW}px">${tasks.map(t => `<col style="width:${colW(t)}px">`).join('')}</colgroup><thead><tr><th scope="col">Personagem</th>${head}</tr></thead>
+      : `<table style="min-width:${NAMEW + tasks.reduce((a, t) => a + colW(t), 0)}px"><colgroup><col style="width:${NAMEW}px">${tasks.map(t => `<col style="width:${colW(t)}px">`).join('')}</colgroup><thead><tr><th scope="col">Personagem</th>${head}</tr></thead>
       <tbody>${body}</tbody></table>`;
     return { html, all, tasks, allTasks, width: tasks.length ? NAMEW + tasks.reduce((a, t) => a + colW(t), 0) : 0 };
   }
@@ -1287,7 +1287,7 @@
     const n = S.order.length, rows = Math.ceil(n / 2);
     return `<div class="ohd"><h2 class="otitle" title="Vale para Missões, Personagens e Materiais">Ordem dos personagens <small>arraste ou use ↑ ↓</small></h2><button class="xbtn" data-oclose aria-label="Fechar">&times;</button></div>
       <div class="obody"><div class="otools"><label>Organizar por <select id="oPre">${OPRE.map(([v, t]) => `<option value="${v}"${v === 'saved' && !S.defaultOrder ? ' disabled' : ''}>${t}</option>`).join('')}</select></label>
-          <button class="btn small" data-opre>Aplicar</button><span class="sp"></span>
+          <button class="btn small" data-opre>Aplicar critério</button><span class="sp"></span>
           <button class="btn small ghost" data-osave title="Usa a ordem atual como padrão para “Minha ordem padrão”">Salvar como padrão</button></div>
         <div class="olist">${S.order.map((id, i) => { const c = BYID[id]; return `<div class="orow${S.chars[id].on ? '' : ' off'}" draggable="true" data-oid="${id}" title="Arraste para reordenar"><span class="ogrip" aria-hidden="true">${GRIP}</span><span class="opos">${i + 1}</span>${avatar(c)}<span class="onm">${esc(c.name)}<small>${esc(clsName(id))}</small></span>
           <button class="obtn" data-omv="${id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir ${esc(c.name)}">↑</button><button class="obtn" data-omv="${id}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Descer ${esc(c.name)}">↓</button></div>`; }).join('')}</div></div>`;

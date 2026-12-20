@@ -1,0 +1,188 @@
+/* =====================================================================
+   Design system v2 — camadas finais sobre style.css
+   Direção: dark mode elegante (3 temas), destaque dourado, superfícies em
+   camadas com bordas finas. Regra 60-30-10: fundo/superfícies (60) ·
+   painéis, bordas e textos de apoio (30) · destaque dourado e cores
+   semânticas (10).
+   Escala de espaço: 4 · 8 · 12 · 16 · 24 · 32 · 48.
+   Alturas de controle: 32 (P) · 40 (M) · 48 (G). Raios: 6 · 8 · 12 · 16.
+   ===================================================================== */
+:root {
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px;
+  --h-sm: 32px; --h-md: 40px; --h-lg: 48px;
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 20px; --fs-xl: 24px; --fs-2xl: 32px;
+  --ring: 0 0 0 3px color-mix(in srgb, var(--focus) 42%, transparent);
+  --ease: .14s ease;
+  --shadow-1: 0 1px 2px rgba(0,0,0,.3), 0 6px 16px rgba(0,0,0,.16);
+  --shadow-2: 0 16px 40px rgba(0,0,0,.5);
+}
+html { color-scheme: dark; scrollbar-color: var(--line) transparent; }
+body { font-synthesis: none; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+/* ---------- Tipografia ---------- */
+.head h1 { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+.head p { font-size: var(--fs-sm); line-height: 1.4; }
+.note, .lead, .empty, .cfmt, .am { font-size: var(--fs-md); line-height: 1.55; }
+.note, .lead, .cfmt, .am { max-width: 70ch; }
+.cfmt, .note { color: var(--muted); }
+h2, h3, h4 { font-weight: 800; letter-spacing: -.005em; }
+kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--r-sm); background: var(--panel2); }
+
+/* ---------- Layout base ---------- */
+.main { padding: var(--s-4) var(--s-5); }
+.head { gap: var(--s-4); margin-bottom: var(--s-3); }
+.side { padding: var(--s-4) var(--s-3); gap: var(--s-1); }
+.brand { padding: var(--s-1) var(--s-3) var(--s-4); }
+.card { border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+
+/* ---------- Navegação ---------- */
+.nav { min-height: var(--h-md); padding: 0 var(--s-3); border-radius: var(--r-md); font-weight: 700; transition: background var(--ease), color var(--ease), border-color var(--ease); }
+.nav svg { width: 20px; height: 20px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nav:active { background: var(--panel2); }
+
+/* ---------- Botões: primário · secundário · ghost ---------- */
+.btn, .seg button {
+  min-height: var(--h-md); padding: 0 var(--s-4); border-radius: var(--r-md); font-weight: 700; line-height: 1.2;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); white-space: nowrap;
+  transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform var(--ease), filter var(--ease);
+}
+.btn.small, .seg.small button { min-height: var(--h-sm); padding: 0 var(--s-3); font-size: var(--fs-sm); }
+.btn.large { min-height: var(--h-lg); padding: 0 var(--s-5); font-size: var(--fs-md); }
+.btn svg, .seg button svg { width: 16px; height: 16px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.btn:hover:not(:disabled), .seg button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--panel2); border-color: color-mix(in srgb, var(--muted) 45%, var(--line)); }
+.btn:active:not(:disabled), .seg button:active:not(:disabled) { transform: translateY(1px); }
+.btn.primary:hover:not(:disabled), .seg button[aria-pressed="true"]:hover { background: var(--accent); filter: brightness(1.08); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover:not(:disabled) { background: var(--panel); border-color: var(--line); color: var(--text); }
+.btn.danger { background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.btn.danger:hover:not(:disabled) { background: var(--bad-bg); border-color: var(--bad); }
+.btn:disabled, .seg button:disabled, button:disabled { opacity: .45; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn:focus-visible, .seg button:focus-visible, .nav:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* ---------- Campos de formulário (rótulo sempre visível acima) ---------- */
+#modal :is(input[type=text], input[type=number], input[type=email], input[type=search], select, textarea),
+.amodal :is(input[type=text], input[type=email], select), .cfmin input, .toolbar input[type=search], .otools select {
+  min-height: var(--h-md); padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm);
+  transition: border-color var(--ease), box-shadow var(--ease);
+}
+#modal textarea { padding: var(--s-3); min-height: 96px; }
+#modal :is(input, select, textarea):hover, .amodal :is(input, select):hover, .cfmin input:hover { border-color: color-mix(in srgb, var(--muted) 50%, var(--line)); }
+#modal :is(input, select, textarea):focus, .amodal :is(input, select):focus, .cfmin input:focus, .toolbar input[type=search]:focus, .otools select:focus {
+  outline: none; border-color: var(--focus); box-shadow: var(--ring);
+}
+#modal :is(input, select, textarea):disabled, .amodal :is(input, select):disabled { opacity: .5; cursor: not-allowed; }
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--bad) !important; box-shadow: 0 0 0 3px var(--bad-bg) !important; }
+.amodal .al, .cfmin > span, #modal label.fld > span { font-size: var(--fs-sm); font-weight: 700; color: var(--text); margin-bottom: var(--s-1); display: block; }
+.amodal .am.err, .amodal .err, .am.err { color: var(--bad); font-size: var(--fs-sm); }
+.check input, .avol input, .colsmenu input { accent-color: var(--accent); }
+
+/* ---------- Janelas e menus ---------- */
+.modal, .cmodal { box-shadow: var(--shadow-2); }
+.modal-bg { padding: var(--s-4); }
+.colsmenu, .attrmenu { border-radius: var(--r-lg); box-shadow: var(--shadow-2); padding: var(--s-2); }
+.colsmenu .mi, .attrmenu .aopt { min-height: var(--h-sm); }
+.cfma .btn, .aact .btn { min-height: var(--h-md); }
+.aact { gap: var(--s-2); }
+#toast { border-radius: var(--r-md); box-shadow: var(--shadow-2); }
+
+/* ---------- Ícones: traço único de 2px ---------- */
+.xbtn svg, .hidecol svg, .ifg svg, .nav svg { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Movimento reduzido ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* =====================================================================
+   Celular e tablets pequenos (mobile-first na prática: barra de abas
+   inferior, tabelas com rolagem lateral, alvos de toque de 44px)
+   ===================================================================== */
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; height: auto; min-height: 100dvh; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .side {
+    position: fixed; inset: auto 0 0 0; height: auto; z-index: 30; flex-direction: row; flex-wrap: nowrap; justify-content: space-around; gap: 0;
+    padding: var(--s-1) var(--s-2) calc(var(--s-1) + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); border-right: 0; border-top: 1px solid var(--line);
+  }
+  .brand, .spacer { display: none; }
+  #nav { display: contents; }
+  .nav, .nav.acct {
+    flex: 1 1 0; min-width: 0; width: auto; min-height: 56px; margin: 0; padding: var(--s-1); flex-direction: column; justify-content: center; align-items: center;
+    gap: 2px; font-size: var(--fs-xs); line-height: 1.15; text-align: center; border-radius: var(--r-md);
+  }
+  .nav .tag { display: none; }
+  .nav.acct .at { align-items: center; text-align: center; max-width: 100%; }
+  .nav.acct small.as { display: none; }
+  .main { padding: var(--s-4); height: auto; overflow: visible; }
+  .head { gap: var(--s-3); }
+  .head .right { margin-left: 0; width: 100%; }
+
+  /* alvos de toque */
+  .btn, .btn.small, .seg button, .colsmenu .mi, .attrmenu .aopt, .mtab, select, input[type=text], input[type=search], input[type=number], input[type=email] { min-height: 44px; }
+  .xbtn { width: 44px; height: 44px; }
+  .check input, .colsmenu input, .attrmenu input { width: 20px; height: 20px; }
+
+  /* tabelas: rolagem lateral e coluna de nomes fixa */
+  .card.fill { display: block; overflow: visible; box-shadow: none; }
+  .card.fill > .scroll, .scroll { overflow: auto !important; max-width: 100% !important; width: auto !important; max-height: none; --rh: 48px !important; }
+  .scroll table { width: auto; min-width: 100%; }
+  th:first-child, td.name { position: sticky; left: 0; z-index: 2; background: var(--panel); box-shadow: 1px 0 0 var(--line); }
+  thead th:first-child { z-index: 4; }
+  .cell, .cell.todo, .cell.done { width: 44px; height: 44px; }
+  .hidecol { opacity: 1; }
+
+  /* Materiais */
+  .itcard { width: 100% !important; overflow-x: auto; }
+  .itcard .ttab { min-width: 520px; }
+
+  /* janelas */
+  .modal-bg { padding: var(--s-2); align-items: flex-end; }
+  .cmodal, .omodal, .amodal, .cfmbox, .modal { width: 100% !important; max-width: 100%; max-height: 94dvh; border-radius: var(--r-xl) var(--r-xl) var(--r-md) var(--r-md); }
+  .cfma { flex-direction: column-reverse; } .cfma .btn { width: 100%; }
+  .dual { display: block; }
+}
+/* dispositivos de toque maiores (tablet): mesmo tamanho mínimo de alvo */
+@media (pointer: coarse) and (min-width: 761px) {
+  .btn, .seg button, .nav { min-height: 44px; }
+  .btn.small { min-height: 40px; }
+  .xbtn { width: 44px; height: 44px; }
+  .cell { min-width: 40px; }
+}
+@media (max-width: 760px) {
+  /* Personagens: cartões em coluna única, sem recortes de nome */
+  .cgrid, .cgrid.compact, .cgrid.wide { height: auto !important; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important; grid-template-rows: none !important; grid-auto-rows: auto; padding: var(--s-3); gap: var(--s-3); }
+  .cgrid .ccard { min-height: 120px; padding: var(--s-3) var(--s-4); gap: var(--s-2); }
+  .cgrid .cbadges { position: static; }
+  .cgrid .cm b, .cgrid.compact .cm b { max-width: 100%; padding-right: 0; font-size: var(--fs-md); }
+  .cgrid .cp img, .cgrid .cp .ph { width: 48px; height: 48px; }
+  .cgrid .cstrip i { height: 12px; }
+  /* Materiais: campos e botão de forjar com 44px */
+  .fin { min-height: 44px; }
+  .tbody .icell { grid-template-columns: 76px minmax(74px, auto) 44px; }
+  .tbody .ifg, .ifg { width: 44px; height: 44px; }
+  .tbody .trow { min-height: 52px; }
+  .ipk { min-height: 44px; }
+}
+@media (max-width: 760px) {
+  .tbody .fin, .fin, .icfg { min-height: 44px; height: 44px; }
+  .nm { min-height: 44px; display: inline-flex; align-items: center; }
+  .hidecol { display: none; }   /* no toque, as colunas se ocultam pelo menu "Colunas" */
+  .who { gap: var(--s-2); }
+}
+@media (max-width: 760px) { .who .nm { flex: 1; text-align: left; min-width: 0; } }
+@media (max-width: 760px) {
+  /* Equipamentos no celular: 2 cartões por linha, fonte legível */
+  .eq { font-size: 14px !important; grid-template-columns: minmax(0, 1fr) !important; }
+  .eq .vg { grid-column: 1 !important; grid-row: auto !important; }
+  .eq .vcards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .eq.focus .fcards > .vc { width: 100%; }
+  .eq.focus .fcards { flex-direction: column; align-items: stretch; }
+  .eq .vc.tot { grid-column: 1 !important; }
+  .cmodal .cbody { padding-left: var(--s-3); padding-right: var(--s-3); }
+  .chead { padding-right: var(--s-4) !important; }
+  .ctrls { gap: var(--s-2); }
+  .cnav { position: absolute; top: var(--s-2); right: var(--s-2); }
+}

@@ -81,7 +81,7 @@
   async function run(fn) {
     if (!sess || busy) return false; busy = true; status = 'sync'; changed();
     try { await fn(); status = 'ok'; lastOk = now(); msg = ''; return true; }
-    catch (e) { status = navigator.onLine === false || e instanceof TypeError ? 'offline' : 'err'; msg = status === 'offline' ? 'Sem conexão. Tentarei de novo.' : 'Erro ao sincronizar (' + e.message + ')'; if (sess) schedule(30000); return false; }
+    catch (e) { status = navigator.onLine === false || e instanceof TypeError ? 'offline' : 'err'; msg = status === 'offline' ? 'Sem conexão. Suas alterações ficam neste navegador e serão enviadas quando a internet voltar.' : 'Não foi possível sincronizar agora. Suas alterações continuam salvas neste navegador e serão reenviadas. Detalhe: ' + e.message; if (sess) schedule(30000); return false; }
     finally { busy = false; changed(); }
   }
   async function sync() {
@@ -128,7 +128,7 @@
   function label() {
     if (!sess) return ['Entrar', ''];
     const mail = sess.user && sess.user.email ? sess.user.email.split('@')[0] : 'Conta';
-    return [mail, { sync: 'sincronizando…', ok: 'sincronizado', err: 'erro', offline: 'offline', idle: 'conectado' }[status] || ''];
+    return [mail, { sync: 'sincronizando…', ok: 'sincronizado', err: 'falha ao sincronizar', offline: 'sem conexão', idle: 'conectado' }[status] || ''];
   }
   function renderBtn() {
     const b = $('#acct'); if (!b) return; const [t, s] = label();
@@ -140,7 +140,7 @@
       <p class="am">Conectado${u && u.email ? ' como <b>' + esc(u.email) + '</b>' : ''}. Seus dados são salvos na nuvem e aparecem em qualquer aparelho em que você entrar. Ao sair, os dados deste navegador são apagados (continuam na nuvem).</p>
       <p class="am st ${status}">${{ sync: 'Sincronizando…', ok: 'Sincronizado' + (lastOk ? ' às ' + new Date(lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''), err: msg, offline: msg, idle: 'Conectado' }[status] || ''}</p>
       <label class="avol"><input type="checkbox" data-avol ${volatile() ? 'checked' : ''}><span>Apagar os dados deste navegador ao fechar<small>Você continua conectado: ao reabrir, os dados voltam da nuvem sem novo link. Quem abrir este navegador depois entra na sua conta — em computador compartilhado, use Sair.</small></span></label>
-      <div class="aact"><button class="btn" data-async>Sincronizar agora</button><button class="btn ghost" data-aout>Sair</button></div>`;
+      <div class="aact"><button class="btn" data-async>Sincronizar agora</button><button class="btn ghost" data-aout>Sair da conta</button></div>`;
     return `<div class="adh"><h2>Entrar para sincronizar</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       ${authErr ? `<p class="am err">${esc(authErr)}</p>` : ''}
       ${sentTo ? `<p class="am">Enviamos um link de acesso para <b>${esc(sentTo)}</b>. Abra o e-mail <b>neste navegador</b> e clique no link. Pode levar um minuto; veja também o spam.</p><div class="aact"><button class="btn ghost" data-aagain>Usar outro e-mail</button></div>`
@@ -167,9 +167,9 @@
       else if (t.closest('[data-async]')) sync();
       else if (t.closest('[data-asend]')) {
         const el = $('#aemail'), er = $('#aerr'), v = (el.value || '').trim();
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { er.textContent = 'Digite um e-mail válido.'; er.hidden = false; return; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { er.textContent = 'Digite um e-mail válido, por exemplo nome@exemplo.com.'; er.hidden = false; return; }
         t.closest('[data-asend]').disabled = true;
-        try { authErr = ''; await L.signIn(v); } catch (err) { er.textContent = 'Não foi possível enviar: ' + err.message; er.hidden = false; t.closest('[data-asend]').disabled = false; }
+        try { authErr = ''; await L.signIn(v); } catch (err) { er.textContent = 'Não foi possível enviar o link. Confira o e-mail digitado e tente de novo em instantes. Detalhe: ' + err.message; er.hidden = false; t.closest('[data-asend]').disabled = false; }
       }
     });
     d.addEventListener('change', e => { if (e.target.matches('[data-avol]')) lset(VOL, e.target.checked ? '1' : '0'); });
