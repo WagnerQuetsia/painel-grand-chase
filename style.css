@@ -1522,3 +1522,9 @@ thead th.task { padding-left: 22px; padding-right: 22px; }
 .cfma .btn.danger:hover { filter: brightness(1.1); }
 .cfm .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cfmbox { height: auto; min-height: 0; max-height: none; align-self: center; }
+
+/* o próprio ícone do item é o botão de destaque */
+.icobtn { padding: 0; cursor: zoom-in; font: inherit; color: #c9a8ff; transition: transform .1s, box-shadow .12s, border-color .12s; }
+.icobtn:hover, .icobtn:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); transform: scale(1.06); }
+.icobtn.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); cursor: zoom-out; }
+.icobtn:focus-visible { outline: none; }
