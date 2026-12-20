@@ -10,6 +10,10 @@ create table if not exists public.paineis (
 
 alter table public.paineis enable row level security;
 
+-- Projetos novos do Supabase não liberam as tabelas para a API automaticamente: sem isto dá erro 403 (42501).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.paineis to authenticated;
+
 drop policy if exists "paineis_select_proprio" on public.paineis;
 drop policy if exists "paineis_insert_proprio" on public.paineis;
 drop policy if exists "paineis_update_proprio" on public.paineis;
