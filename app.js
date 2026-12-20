@@ -31,7 +31,7 @@
     theme: 'aurora',
     // reset do servidor: horário + dia da semana (semanal) + fuso ('local' ou minutos a leste do UTC)
     reset: { hour: 0, minute: 0, weekDay: 1, tz: 'local' },
-    order: CHARS.map(c => c.id),         // ordem única dos personagens (vale para todas as telas)
+    order: CHARS.map(c => c.id),         // ordem única dos personagens (arraste ou use ↑ ↓)
     defaultOrder: null,                  // "minha ordem padrão" (ids) salva nas configurações
     hidden: {},                          // colunas de missão ocultas: { [taskId]: true }
     rotSeen: 0,                          // semana (reset) em que a rotação do Vazio foi confirmada
@@ -1172,11 +1172,11 @@
   const refreshOrder = () => { if (route === 'itens') renderItems(); else if (route === 'personagens' || route === 'missoes') renderBody(); };
   function orderHTML() {
     const n = S.order.length, rows = Math.ceil(n / 2);
-    return `<div class="ohd"><h2 class="otitle" title="Vale para Missões, Personagens e Materiais">Ordem dos personagens <small>vale para todas as telas</small></h2><button class="xbtn" data-oclose aria-label="Fechar">&times;</button></div>
+    return `<div class="ohd"><h2 class="otitle" title="Vale para Missões, Personagens e Materiais">Ordem dos personagens <small>arraste ou use ↑ ↓</small></h2><button class="xbtn" data-oclose aria-label="Fechar">&times;</button></div>
       <div class="obody"><div class="otools"><label>Organizar por <select id="oPre">${OPRE.map(([v, t]) => `<option value="${v}"${v === 'saved' && !S.defaultOrder ? ' disabled' : ''}>${t}</option>`).join('')}</select></label>
           <button class="btn small" data-opre>Aplicar</button><span class="sp"></span>
           <button class="btn small ghost" data-osave title="Usa a ordem atual como padrão para “Minha ordem padrão”">Salvar como padrão</button></div>
-        <div class="olist">${S.order.map((id, i) => { const c = BYID[id]; return `<div class="orow${S.chars[id].on ? '' : ' off'}"><span class="opos">${i + 1}</span>${avatar(c)}<span class="onm">${esc(c.name)}<small>${esc(clsName(id))}</small></span>
+        <div class="olist">${S.order.map((id, i) => { const c = BYID[id]; return `<div class="orow${S.chars[id].on ? '' : ' off'}" draggable="true" data-oid="${id}" title="Arraste para reordenar"><span class="ogrip" aria-hidden="true">${GRIP}</span><span class="opos">${i + 1}</span>${avatar(c)}<span class="onm">${esc(c.name)}<small>${esc(clsName(id))}</small></span>
           <button class="obtn" data-omv="${id}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir ${esc(c.name)}">↑</button><button class="obtn" data-omv="${id}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Descer ${esc(c.name)}">↓</button></div>`; }).join('')}</div></div>`;
   }
   function openOrder() {
@@ -1193,6 +1193,29 @@
       awk: () => cur.slice().sort((a, b) => S.chars[b].awk - S.chars[a].awk || idx(a) - idx(b)) };
     S.order = by[mode]().slice(); save();
   }
+  // arrastar para reordenar dentro do painel
+  let oDrag = null;
+  const oClear = () => document.querySelectorAll('.orow.dragging,.orow.drop-before,.orow.drop-after').forEach(x => x.classList.remove('dragging', 'drop-before', 'drop-after'));
+  document.addEventListener('dragstart', e => {
+    const r = e.target.closest?.('.orow[data-oid]'); if (!r) return;
+    oDrag = r.dataset.oid; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', oDrag);
+    requestAnimationFrame(() => r.classList.add('dragging'));
+  });
+  document.addEventListener('dragover', e => {
+    if (!oDrag) return; const r = e.target.closest?.('.orow[data-oid]'); if (!r) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const b = r.getBoundingClientRect(), after = e.clientY > b.top + b.height / 2;
+    document.querySelectorAll('.orow.drop-before,.orow.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+    if (r.dataset.oid !== oDrag) r.classList.add(after ? 'drop-after' : 'drop-before');
+  });
+  document.addEventListener('drop', e => {
+    if (!oDrag) return; const r = e.target.closest?.('.orow[data-oid]'); if (!r) return;
+    e.preventDefault(); const b = r.getBoundingClientRect(), id = oDrag; oDrag = null;
+    const list = $('#odlg .olist'), top = list ? list.scrollTop : 0;
+    moveBefore(id, r.dataset.oid, e.clientY > b.top + b.height / 2);
+    $('#odlg').firstChild.innerHTML = orderHTML(); const l2 = $('#odlg .olist'); if (l2) l2.scrollTop = top; refreshOrder();
+  });
+  document.addEventListener('dragend', () => { oDrag = null; oClear(); });
   document.addEventListener('click', e => {
     const t = e.target; if (!t.closest) return;
     if (t.closest('[data-oopen]') || t.id === 'oOpen') { openOrder(); return; }

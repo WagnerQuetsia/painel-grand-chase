@@ -1417,3 +1417,10 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .obody { padding: 8px 14px 10px; } .otools { margin-bottom: 6px; gap: 6px; }
 .otools select { padding: 3px 6px; margin-left: 4px; } .otools .btn.small { padding-top: 3px; padding-bottom: 3px; }
 .omodal { height: auto; min-height: 0; } .omodal .obody { flex: 0 1 auto; }
+.orow[draggable] { cursor: grab; }
+.ogrip { width: 14px; color: var(--muted); opacity: .6; display: grid; place-items: center; flex: none; }
+.ogrip svg { width: 12px; height: 12px; }
+.orow:hover .ogrip { opacity: 1; color: var(--accent); }
+.orow.dragging { opacity: .35; }
+.orow.drop-before { box-shadow: 0 -2px 0 var(--accent); } .orow.drop-after { box-shadow: 0 2px 0 var(--accent); }
+.opos { pointer-events: none; }
