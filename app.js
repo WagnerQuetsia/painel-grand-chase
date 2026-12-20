@@ -683,6 +683,10 @@
     else if ((o = opts.find(x => ok(x, 180, 100)))) compact = true;
     else { o = opts.filter(x => x.cw >= 180).sort((a, b) => b.ch - a.ch)[0] || opts[0]; compact = true; g.style.height = 'auto'; }
     g.classList.toggle('compact', compact);
+    // cartões largos: avatar grande à esquerda e textos proporcionais à altura do cartão
+    const k = clamp(o.ch / 150, 1, 1.7), wide = o.cw / o.ch >= 1.55 && o.ch >= 135;
+    g.classList.toggle('wide', wide); g.style.setProperty('--k', k.toFixed(2));
+    g.style.setProperty('--av', clamp(Math.min(o.ch * 0.58, o.cw * 0.3), 44, 128).toFixed(0) + 'px');
     g.style.gridTemplateColumns = `repeat(${o.c}, minmax(0, 1fr))`; g.style.gridTemplateRows = `repeat(${o.r}, minmax(0, 1fr))`;
   }
   addEventListener('resize', fitCards);

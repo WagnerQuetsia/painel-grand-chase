@@ -1355,3 +1355,25 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .amodal .avol { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; cursor: pointer; font-size: 13px; font-weight: 700; }
 .amodal .avol input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
 .amodal .avol small { display: block; margin-top: 3px; font-weight: 600; color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* cartões largos (telas grandes): avatar grande à esquerda, textos escalados pela altura */
+.cgrid.wide .ccard { display: grid; grid-template-columns: var(--av) minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: calc(12px * var(--k, 1)); row-gap: calc(8px * var(--k, 1)); padding: calc(10px * var(--k, 1)) calc(14px * var(--k, 1)); }
+.cgrid.wide .ctop { display: contents; }
+.cgrid.wide .cp { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+.cgrid.wide .cp img, .cgrid.wide .cp .ph { width: var(--av); height: var(--av); border-radius: calc(var(--av) * .2); }
+.cgrid.wide .cm { grid-column: 2; grid-row: 1; align-self: end; gap: calc(2px * var(--k, 1)); flex: none; }
+.cgrid.wide .cm b { font-size: calc(15px * var(--k, 1)); padding-right: 0; max-width: 100%; }
+.cgrid.wide .ccls { font-size: calc(12px * var(--k, 1)); }
+.cgrid.wide .cbadges { position: static; margin-top: calc(3px * var(--k, 1)); }
+.cgrid.wide .bd { font-size: calc(11px * var(--k, 1)); }
+.cgrid.wide .csum { grid-column: 2; grid-row: 2; align-self: start; padding-top: calc(7px * var(--k, 1)); gap: calc(5px * var(--k, 1)); }
+.cgrid.wide .cstrip i { height: calc(10px * var(--k, 1)); }
+.cgrid.wide .cqt b { font-size: calc(14px * var(--k, 1)); }
+.cgrid.wide .cqt small { font-size: calc(10.5px * var(--k, 1)); }
+.cgrid.wide .cmis { font-size: calc(11.5px * var(--k, 1)); gap: calc(12px * var(--k, 1)); }
+.cgrid.wide .cq { flex-wrap: wrap; align-items: center; row-gap: calc(4px * var(--k, 1)); }
+.cgrid.wide .cstrip { flex: 1 0 100%; gap: 3px; }
+.cgrid.wide .cstrip i { height: calc(11px * var(--k, 1)); }
+.cgrid.wide .cqt { flex-direction: row; align-items: baseline; gap: 8px; width: 100%; }
+.cgrid.wide .cmis, .cgrid.wide .cmis span { white-space: nowrap; }
+.cgrid.wide .cmis { flex-wrap: nowrap; }
