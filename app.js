@@ -544,14 +544,14 @@
     }).join('');
     const html = !all.length ? `<div class="empty">Nenhum personagem ativo. Marque quem acompanhar no menu Personagens.</div>`
       : !tasks.length ? `<div class="empty">Todas as colunas estão ocultas.<br><button class="btn small" data-showall style="margin-top:12px">Mostrar todas</button></div>`
-      : `<table><colgroup><col style="width:${NAMEW}px"></colgroup><thead><tr><th scope="col">Personagem</th>${head}</tr></thead>
+      : `<table><colgroup><col style="width:${NAMEW}px">${tasks.map(t => `<col style="width:${colW(t)}px">`).join('')}</colgroup><thead><tr><th scope="col">Personagem</th>${head}</tr></thead>
       <tbody>${body}</tbody></table>`;
-    return { html, all, tasks, allTasks, width: tasks.length ? NAMEW + tasks.length * COLW : 0 };
+    return { html, all, tasks, allTasks, width: tasks.length ? NAMEW + tasks.reduce((a, t) => a + colW(t), 0) : 0 };
   }
   // com largura de sobra, mostra Semanal e Diário lado a lado
   function wantDual() {
     const v = $('#view'); if (!v || route !== 'missoes') return false;
-    const w = sc => { const n = liveTasks(sc).filter(t => !isHidden(t.id)).length; return n ? NAMEW + n * COLW : 0; };
+    const w = sc => { const l = liveTasks(sc).filter(t => !isHidden(t.id)); return l.length ? NAMEW + l.reduce((a, t) => a + colW(t), 0) : 0; };
     const a = w('weekly'), b = w('daily'); return !!(a && b && v.clientWidth >= a + b + 14 + 4);
   }
   function ensureLayout(dual) {
@@ -593,6 +593,7 @@
 
 
   const NAMEW = 170, COLW = 112;
+  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
   const clsName = id => clsList(id)[S.chars[id].cls] || '—';
