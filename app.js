@@ -519,21 +519,16 @@
     if (i > 0) document.querySelectorAll(`#tbl tbody tr:not(.blank) td:nth-child(${i + 1}), #tbl thead th:nth-child(${i + 1})`).forEach(x => x.classList.add('hcol'));
   }
 
-  function renderTable() {
-    const sc = scope, all = activeChars(), allTasks = liveTasks(sc);
-    const tasks = allTasks.filter(t => !isHidden(t.id));
-    for (const b of document.querySelectorAll('[data-scope]')) b.setAttribute('aria-pressed', String(b.dataset.scope === sc));
-    hc = -1; updateSub(); renderCols();
-
-    const rows = all;
-
+  // monta o HTML de uma tabela de missões (semanal ou diária) com as colunas visíveis
+  function tblParts(sc) {
+    const all = activeChars(), allTasks = liveTasks(sc), tasks = allTasks.filter(t => !isHidden(t.id));
     const head = tasks.map(t => {
       const n = all.filter(c => isDone(sc, t.id, c.id)).length, tot = all.length;
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
       return `<th class="task" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span><span class="cnt ${cls}">${n}/${tot}</span></div>
       <button class="hidecol" data-hide="${esc(t.id)}" aria-label="Ocultar coluna ${esc(tname(t))}" title="Ocultar esta coluna">${EYE_OFF}</button></th>`;
     }).join('');
-    const body = rows.map(c => {
+    const body = all.map(c => {
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
         const d = isDone(sc, t.id, c.id);
@@ -542,16 +537,48 @@
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
         ${avatar(c)}<button class="nm" data-row="${c.id}" title="Marcar/desmarcar todas as missões de ${esc(c.name)}">${esc(c.name)}</button></div></td>${cells}</tr>`;
     }).join('');
+    const html = !all.length ? `<div class="empty">Nenhum personagem ativo. Marque quem acompanhar no menu Personagens.</div>`
+      : !tasks.length ? `<div class="empty">Todas as colunas estão ocultas.<br><button class="btn small" data-showall style="margin-top:12px">Mostrar todas</button></div>`
+      : `<table><colgroup><col style="width:${NAMEW}px"></colgroup><thead><tr><th scope="col">Personagem</th>${head}</tr></thead>
+      <tbody>${body}</tbody></table>`;
+    return { html, all, tasks, allTasks, width: tasks.length ? NAMEW + tasks.length * COLW : 0 };
+  }
+  // com largura de sobra, mostra Semanal e Diário lado a lado
+  function wantDual() {
+    const v = $('#view'); if (!v || route !== 'missoes') return false;
+    const w = sc => { const n = liveTasks(sc).filter(t => !isHidden(t.id)).length; return n ? NAMEW + n * COLW : 0; };
+    const a = w('weekly'), b = w('daily'); return !!(a && b && v.clientWidth >= a + b + 14 + 4);
+  }
+  function ensureLayout(dual) {
+    const v = $('#view'), cur = v.querySelector(':scope > .dual, :scope > .card.fill'), head = v.querySelector('.head');
+    if (head) head.classList.toggle('dualmode', dual);
+    if (!cur || cur.classList.contains('dual') === dual) return;
+    cur.outerHTML = dual ? '<div class="dual"></div>' : '<div class="card fill"><div class="scroll" id="tbl"></div></div>';
+  }
+  const subText = sc => `${sc === 'weekly' ? 'Semanais' : 'Diárias'} · reinicia em ${fmtRemaining(nextReset(sc) - new Date())} (${fmtWhen(nextReset(sc))})`;
+  function renderTable() {
+    const dual = wantDual(); ensureLayout(dual);
+    hc = -1;
+    if (dual) {
+      for (const b of document.querySelectorAll('[data-scope]')) b.removeAttribute('aria-pressed');
+      $('.dual').innerHTML = ['weekly', 'daily'].map(sc => {
+        const P = tblParts(sc), hid = P.allTasks.length - P.tasks.length;
+        return `<div class="card fill snug dp" data-sc="${sc}"><div class="dhd"><b>${sc === 'weekly' ? 'Semanais' : 'Diárias'}</b><span class="dsub" data-dsub="${sc}"></span><span class="sp"></span>
+          ${hid ? `<button class="btn small ghost" data-showall title="Mostrar as colunas ocultas">Mostrar colunas (${hid})</button>` : ''}<button class="btn small ghost" data-dclear="${sc}" title="Desmarcar todas as missões deste período">Desmarcar tudo</button></div>
+          <div class="scroll dtbl" style="width:${P.width}px;--n:${Math.max(P.all.length, 1)}">${P.html}</div></div>`;
+      }).join('');
+      updateSub(); fit(); return;
+    }
+    const sc = scope, P = tblParts(sc), { all, tasks } = P;
+    for (const b of document.querySelectorAll('[data-scope]')) b.setAttribute('aria-pressed', String(b.dataset.scope === sc));
+    updateSub(); renderCols();
     const box = $('#tbl');
     box.style.setProperty('--n', Math.max(all.length, 1));
     // com colunas ocultas a tabela encolhe junto com o cartão (sem faixa vazia nem painel extra)
     const snug = tasks.length > 0;
     box.parentElement.classList.toggle('snug', snug);
-    box.style.width = snug ? `${NAMEW + Math.max(tasks.length, 1) * COLW}px` : '100%';
-    box.innerHTML = !all.length ? `<div class="empty">Nenhum personagem ativo. Marque quem acompanhar no menu Personagens.</div>`
-      : !tasks.length ? `<div class="empty">Todas as colunas estão ocultas.<br><button class="btn small" data-showall style="margin-top:12px">Mostrar todas</button></div>`
-      : `<table><colgroup><col style="width:${NAMEW}px"></colgroup><thead><tr><th scope="col">Personagem</th>${head}</tr></thead>
-      <tbody>${body}</tbody></table>`;
+    box.style.width = snug ? `${P.width}px` : '100%';
+    box.innerHTML = P.html;
     fit();
   }
 
@@ -1055,21 +1082,23 @@
 
   // Ajusta a altura das linhas para os 25 personagens caberem na janela (sem rolagem, se possível)
   function fit() {
-    const box = $('#tbl'); if (!box) return;
-    const t = box.querySelector('table');
-    if (t) {
-      const n = Math.max(+box.style.getPropertyValue('--n') || 25, 1);
-      const fixed = t.tHead.offsetHeight + (t.tFoot ? t.tFoot.offsetHeight : 0);
-      box.style.setProperty('--rh', clamp(Math.floor((box.clientHeight - fixed) / n), 20, 46) + 'px');
+    for (const box of document.querySelectorAll('#tbl, .dtbl')) {
+      const t = box.querySelector('table');
+      if (t) {
+        const n = Math.max(+box.style.getPropertyValue('--n') || 25, 1);
+        const fixed = t.tHead.offsetHeight + (t.tFoot ? t.tFoot.offsetHeight : 0);
+        box.style.setProperty('--rh', clamp(Math.floor((box.clientHeight - fixed) / n), 20, 46) + 'px');
+      }
     }
   }
-  addEventListener('resize', fit);
+  addEventListener('resize', () => { if (route === 'missoes' && $('#view .head')) { const d = wantDual(); if (d !== !!$('#view > .dual')) renderTable(); else fit(); } else fit(); });
   // roda do mouse não altera campos numéricos (evita mudar valores sem querer ao rolar a janela)
   document.addEventListener('wheel', () => { const a = document.activeElement; if (a && a.type === 'number') a.blur(); }, { passive: true });
 
   function updateSub() {
     const el = $('#sub'); if (!el) return;
-    el.textContent = `${scope === 'weekly' ? 'Semanais' : 'Diárias'} · reinicia em ${fmtRemaining(nextReset(scope) - new Date())} (${fmtWhen(nextReset(scope))})`;
+    if ($('#view > .dual')) { el.textContent = 'Semanais e diárias lado a lado'; document.querySelectorAll('[data-dsub]').forEach(x => { x.textContent = 'reinicia em ' + subText(x.dataset.dsub).split('reinicia em ')[1]; }); return; }
+    el.textContent = subText(scope);
   }
 
   // ---------- Ordem dos personagens ----------
@@ -1091,11 +1120,12 @@
   let dragId = null;
   function clearDrop() { document.querySelectorAll('.drop-before,.drop-after,.dragging').forEach(r => r.classList.remove('drop-before', 'drop-after', 'dragging')); }
 
+  const scOf = el => el?.closest?.('[data-sc]')?.dataset.sc || scope;
   // ---------- Tooltip ----------
   const tip = $('#tip');
   function showTip(th) {
-    const t = S.tasks[scope].find(x => x.id === th.dataset.task); if (!t) return;
-    const pend = activeChars().filter(c => !isDone(scope, t.id, c.id));
+    const sc = scOf(th), t = S.tasks[sc].find(x => x.id === th.dataset.task); if (!t) return;
+    const pend = activeChars().filter(c => !isDone(sc, t.id, c.id));
     tip.innerHTML = `<h4>${esc(tname(t))} — ${pend.length ? `${pend.length} pendente${pend.length > 1 ? 's' : ''}` : 'tudo concluído'}</h4>` +
       (pend.length ? `<div class="list">${pend.map(c => `<span class="chip">${avatar(c)}${esc(c.name)}</span>`).join('')}</div>` : '<span class="muted">Ninguém com recompensa pendente.</span>');
     tip.style.display = 'block';
@@ -1118,8 +1148,8 @@
     clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = 'none'; }, undo ? 6000 : 2200);
   }
   // guarda o estado das marcações para permitir "Desfazer" em ações em lote
-  function withUndo(msg, fn) {
-    const sc = scope, snap = JSON.stringify(S.done[sc].map);
+  function withUndo(msg, fn, sc = scope) {
+    const snap = JSON.stringify(S.done[sc].map);
     fn(); save(); renderTable();
     toast(msg, () => { S.done[sc].map = JSON.parse(snap); save(); renderTable(); });
   }
@@ -1140,21 +1170,23 @@
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
     const cell = T.closest('.cell');
-    if (cell) { setDone(scope, cell.dataset.t, cell.dataset.c, !isDone(scope, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
+    if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
     const hide = T.closest('[data-hide]');
     if (hide) { hideTip(); S.hidden[hide.dataset.hide] = true; save(); renderTable(); toast('Coluna oculta — reative em "Colunas"'); return; }
     const th = T.closest('th.task');
-    if (th) { hideTip(); toggleColumn(th.dataset.task); return; }
+    if (th) { hideTip(); toggleColumn(th.dataset.task, scOf(th)); return; }
     const solo = T.closest('[data-solo]');
     if (solo) { S.hidden = {}; for (const t of liveTasks(scope)) if (t.id !== solo.dataset.solo) S.hidden[t.id] = true; save(); renderTable(); return; }
-    if (T.closest('[data-showall]')) { for (const t of S.tasks[scope]) delete S.hidden[t.id]; save(); renderTable(); return; }
+    if (T.closest('[data-showall]')) { for (const t of S.tasks[scOf(T)]) delete S.hidden[t.id]; save(); renderTable(); return; }
+    const dc = T.closest('[data-dclear]');
+    if (dc) { const sc = dc.dataset.dclear; withUndo(`${sc === 'weekly' ? 'Semanais' : 'Diárias'} limpas`, () => { S.done[sc].map = {}; }, sc); return; }
     const sa = T.closest('[data-setawk]');
     if (sa) { const [id, n] = sa.dataset.setawk.split(':'); S.chars[id].awk = +n; save(); renderChars(); $(`[data-setawk="${id}:${n}"]`)?.focus(); return; }
     if (T.id === 'clearAll') { withUndo('Marcações do período limpas', () => { S.done[scope].map = {}; }); return; }
     const row = T.closest('[data-row]');
     if (row) {
-      const id = row.dataset.row, ts = liveTasks(scope).filter(t => !isHidden(t.id)), allDone = ts.every(t => isDone(scope, t.id, id));
-      withUndo(`${BYID[id].name}: ${allDone ? 'desmarcado' : 'tudo marcado'}`, () => ts.forEach(t => setDone(scope, t.id, id, !allDone))); return;
+      const sc = scOf(row), id = row.dataset.row, ts = liveTasks(sc).filter(t => !isHidden(t.id)), allDone = ts.every(t => isDone(sc, t.id, id));
+      withUndo(`${BYID[id].name}: ${allDone ? 'desmarcado' : 'tudo marcado'}`, () => ts.forEach(t => setDone(sc, t.id, id, !allDone)), sc); return;
     }
     if (T.closest('#openSettings')) openSettings();
   });
@@ -1179,7 +1211,7 @@
       e.preventDefault(); stepChar(e.key === 'ArrowRight' ? 1 : -1); return;
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.ccard')) { e.preventDefault(); openChar(e.target.dataset.open); return; }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('th.task')) { e.preventDefault(); toggleColumn(e.target.dataset.task); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('th.task')) { e.preventDefault(); toggleColumn(e.target.dataset.task, scOf(e.target)); }
     if (e.key === 'Escape' && $('#odlg')?.classList.contains('open')) { closeOrder(); return; }
     if (e.key === 'Escape') {
       if ($('#cdlg').classList.contains('open')) { const cm = $('#cmenu'), am = $('#attrMenu'), pm = $('#partMenu'); if (cm && !cm.hidden) { setSwitch(false); $('#cswitch').focus(); } else if (pm && !pm.hidden) { setPartMenu(false); $('#partBtn').focus(); } else if (am && !am.hidden) { setAttrMenu(false); $('#attrBtn').focus(); } else closeChar(); }
@@ -1258,17 +1290,17 @@
   });
 
   // reordenar colunas de missão arrastando o cabeçalho
-  let dragTask = null;
+  let dragTask = null, dragSc = 'weekly';
   const clearTh = () => document.querySelectorAll('.th-left,.th-right,.th-drag').forEach(x => x.classList.remove('th-left', 'th-right', 'th-drag'));
   document.addEventListener('dragstart', e => {
     const th = e.target.closest?.('th.task'); if (!th) return;
-    dragTask = th.dataset.task; hideTip();
+    dragTask = th.dataset.task; dragSc = scOf(th); hideTip();
     e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragTask);
     requestAnimationFrame(() => th.classList.add('th-drag'));
   });
   document.addEventListener('dragover', e => {
     if (!dragTask) return;
-    const th = e.target.closest?.('th.task'); if (!th) return;
+    const th = e.target.closest?.('th.task'); if (!th || scOf(th) !== dragSc) return;
     e.preventDefault(); e.dataTransfer.dropEffect = 'move';
     const r = th.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
     document.querySelectorAll('.th-left,.th-right').forEach(x => x.classList.remove('th-left', 'th-right'));
@@ -1276,18 +1308,18 @@
   });
   document.addEventListener('drop', e => {
     if (!dragTask) return;
-    const th = e.target.closest?.('th.task'); if (!th) return;
+    const th = e.target.closest?.('th.task'); if (!th || scOf(th) !== dragSc) return;
     e.preventDefault();
-    const r = th.getBoundingClientRect(), list = S.tasks[scope].filter(t => t.id !== dragTask), me = S.tasks[scope].find(t => t.id === dragTask);
+    const r = th.getBoundingClientRect(), list = S.tasks[dragSc].filter(t => t.id !== dragTask), me = S.tasks[dragSc].find(t => t.id === dragTask);
     const i = list.findIndex(t => t.id === th.dataset.task);
-    if (me && i >= 0) { list.splice(e.clientX > r.left + r.width / 2 ? i + 1 : i, 0, me); S.tasks[scope] = list; save(); }
+    if (me && i >= 0) { list.splice(e.clientX > r.left + r.width / 2 ? i + 1 : i, 0, me); S.tasks[dragSc] = list; save(); }
     dragTask = null; renderTable();
   });
   document.addEventListener('dragend', () => { dragId = null; dragTask = null; clearDrop(); clearTh(); });
 
-  function toggleColumn(tid) {
-    const all = activeChars(), allDone = all.every(c => isDone(scope, tid, c.id)), name = S.tasks[scope].find(t => t.id === tid)?.name || '';
-    withUndo(`${name}: ${allDone ? 'coluna desmarcada' : 'todos marcados'}`, () => all.forEach(c => setDone(scope, tid, c.id, !allDone)));
+  function toggleColumn(tid, sc = scope) {
+    const all = activeChars(), allDone = all.every(c => isDone(sc, tid, c.id)), name = S.tasks[sc].find(t => t.id === tid)?.name || '';
+    withUndo(`${name}: ${allDone ? 'coluna desmarcada' : 'todos marcados'}`, () => all.forEach(c => setDone(sc, tid, c.id, !allDone)), sc);
   }
   document.addEventListener('mouseover', e => { if (route !== 'missoes') return; const td = e.target.closest('#tbl tbody td'); setHc(td && td.cellIndex > 0 ? td.cellIndex : -1); });
 

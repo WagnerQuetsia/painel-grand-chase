@@ -1464,3 +1464,15 @@ thead th.task { padding-left: 12px; padding-right: 12px; }
 /* contador do filtro com largura fixa: a barra de controles não se desloca ao filtrar/destacar */
 #partBtn b, #attrBtn b { display: inline-block; min-width: 3.1em; text-align: center; font-variant-numeric: tabular-nums; }
 #partBtn b, #attrBtn b { min-width: 4em; }
+
+/* Missões: semanal e diário lado a lado quando há largura */
+.head.dualmode #colsBtn, .head.dualmode .colswrap, .head.dualmode #clearAll, .head.dualmode .seg.tabs { display: none; }
+.dual { display: flex; gap: 14px; align-items: stretch; justify-content: flex-start; flex: 1; min-height: 0; }
+.dual .dp { flex: none; flex-direction: column; align-self: stretch; max-width: 100%; }
+.dhd { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 14px; border-bottom: 1px solid var(--line); font-size: 13px; flex: none; min-width: 0; }
+.dhd b { font-size: 14px; color: var(--accent); }
+.dhd .dsub { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dhd .sp { flex: 1; }
+.dhd .btn { white-space: nowrap; flex: none; }
+.dual .dp > .scroll { flex: 1 1 auto; min-height: 0; max-width: 100%; }
+.dual .dp.dp { align-self: stretch; }
