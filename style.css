@@ -1411,3 +1411,9 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .obtn { width: 28px; height: 26px; }
 .onm { flex-direction: row; align-items: baseline; gap: 8px; }
 .omodal { width: min(580px, 100%); } .otools .btn { white-space: nowrap; }
+/* cabeçalho compacto */
+.omodal .otitle { font-size: 16px; } .omodal .otitle small { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-left: 8px; }
+.ohd { padding: 6px 14px; } .ohd .xbtn { width: 30px; height: 30px; }
+.obody { padding: 8px 14px 10px; } .otools { margin-bottom: 6px; gap: 6px; }
+.otools select { padding: 3px 6px; margin-left: 4px; } .otools .btn.small { padding-top: 3px; padding-bottom: 3px; }
+.omodal { height: auto; min-height: 0; } .omodal .obody { flex: 0 1 auto; }

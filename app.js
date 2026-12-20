@@ -1172,9 +1172,8 @@
   const refreshOrder = () => { if (route === 'itens') renderItems(); else if (route === 'personagens' || route === 'missoes') renderBody(); };
   function orderHTML() {
     const n = S.order.length, rows = Math.ceil(n / 2);
-    return `<div class="ohd"><h2 class="otitle">Ordem dos personagens</h2><button class="xbtn" data-oclose aria-label="Fechar">&times;</button></div>
-      <div class="obody"><p class="note" style="margin:0 0 10px">Use ↑ e ↓ para mover um personagem. A ordem vale para Missões, Personagens e Materiais, e só pode ser alterada aqui.</p>
-        <div class="otools"><label>Organizar por <select id="oPre">${OPRE.map(([v, t]) => `<option value="${v}"${v === 'saved' && !S.defaultOrder ? ' disabled' : ''}>${t}</option>`).join('')}</select></label>
+    return `<div class="ohd"><h2 class="otitle" title="Vale para Missões, Personagens e Materiais">Ordem dos personagens <small>vale para todas as telas</small></h2><button class="xbtn" data-oclose aria-label="Fechar">&times;</button></div>
+      <div class="obody"><div class="otools"><label>Organizar por <select id="oPre">${OPRE.map(([v, t]) => `<option value="${v}"${v === 'saved' && !S.defaultOrder ? ' disabled' : ''}>${t}</option>`).join('')}</select></label>
           <button class="btn small" data-opre>Aplicar</button><span class="sp"></span>
           <button class="btn small ghost" data-osave title="Usa a ordem atual como padrão para “Minha ordem padrão”">Salvar como padrão</button></div>
         <div class="olist">${S.order.map((id, i) => { const c = BYID[id]; return `<div class="orow${S.chars[id].on ? '' : ' off'}"><span class="opos">${i + 1}</span>${avatar(c)}<span class="onm">${esc(c.name)}<small>${esc(clsName(id))}</small></span>
