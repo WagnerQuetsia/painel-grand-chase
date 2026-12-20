@@ -593,7 +593,7 @@
   }
 
 
-  const NAMEW = 170, COLW = 112, PANEMIN = 664;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
+  const NAMEW = 132, COLW = 112, PANEMIN = 664;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
   const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
