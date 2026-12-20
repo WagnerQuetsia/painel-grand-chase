@@ -36,6 +36,7 @@
     hidden: {},                          // colunas de missão ocultas: { [taskId]: true }
     rotSeen: 0,                          // semana (reset) em que a rotação do Vazio foi confirmada
     eqHide: {},                          // derivado de eqItems: categorias totalmente ocultas (armadura, arma, acessorio, titulo, joia)
+    paneHide: {},                        // Missões lado a lado: painéis ocultos { weekly?, daily? }
     eqItems: {},                         // itens (espaços) ocultos no modal: { [slotId]: true }
     charView: 'cards',                   // Personagens: 'cards' | 'tabela'
     slots: DEFSLOTS(),                   // espaços fixos, na ordem do jogo (grp = arma | armadura | acessorio | joia)
@@ -205,6 +206,7 @@
       if (sl && num(x.v) && sl.rec.length < 12 && !sl.rec.some(r => r.k === k)) sl.rec.push({ k, lo: num(x.lo), hi: num(x.hi), p: !!x.p });
     }
     d.charView = s.charView === 'mapa' ? 'mapa' : 'cards';
+    if (s.paneHide && typeof s.paneHide === 'object' && !(s.paneHide.weekly && s.paneHide.daily)) for (const k of ['weekly', 'daily']) if (s.paneHide[k]) d.paneHide[k] = true;
     if (s.eqItems && typeof s.eqItems === 'object') for (const sl of d.slots) if (s.eqItems[sl.id]) d.eqItems[sl.id] = true;
     if (s.eqHide && typeof s.eqHide === 'object') for (const sl of d.slots) if (s.eqHide[sl.grp]) d.eqItems[sl.id] = true;   // migração: categorias ocultas → itens ocultos
     if (d.slots.every(sl => d.eqItems[sl.id])) d.eqItems = {};
@@ -485,6 +487,9 @@
             <div class="colsmenu" id="colsMenu" role="group" aria-label="Colunas visíveis"></div>
           </div>
           <button class="btn small ghost" id="clearAll" title="Desmarcar todas as missões do período atual">Desmarcar tudo</button>
+          <div class="seg pvis" role="group" aria-label="Painéis exibidos" title="Escolha quais painéis aparecem">
+            <button data-pvis="weekly">Semanais</button><button data-pvis="daily">Diárias</button>
+          </div>
           <div class="seg tabs" role="group" aria-label="Período">
             <button data-scope="weekly">Semanal</button><button data-scope="daily">Diário</button>
           </div>
@@ -561,10 +566,14 @@
     hc = -1;
     if (dual) {
       for (const b of document.querySelectorAll('[data-scope]')) b.removeAttribute('aria-pressed');
-      $('.dual').innerHTML = ['weekly', 'daily'].map(sc => {
+      const hid2 = S.paneHide || (S.paneHide = {}), shown = ['weekly', 'daily'].filter(k => !hid2[k]);
+      if (!shown.length) { hid2.weekly = hid2.daily = false; delete hid2.weekly; delete hid2.daily; shown.push('weekly', 'daily'); }
+      for (const b of document.querySelectorAll('[data-pvis]')) b.setAttribute('aria-pressed', String(shown.includes(b.dataset.pvis)));
+      $('.dual').classList.toggle('one', shown.length === 1);
+      $('.dual').innerHTML = shown.map(sc => {
         const P = tblParts(sc), hid = P.allTasks.length - P.tasks.length;
         return `<div class="card fill snug dp" data-sc="${sc}"><div class="dhd"><b>${sc === 'weekly' ? 'Semanais' : 'Diárias'}</b><span class="dsub" data-dsub="${sc}"></span><span class="sp"></span>
-          ${hid ? `<button class="btn small ghost" data-showall title="Mostrar as colunas ocultas">Mostrar colunas (${hid})</button>` : ''}<button class="btn small ghost" data-dclear="${sc}" title="Desmarcar todas as missões deste período">Desmarcar tudo</button></div>
+          ${hid ? `<button class="btn small ghost" data-showall title="Mostrar as colunas ocultas">Mostrar colunas (${hid})</button>` : ''}${shown.length > 1 ? `<button class="btn small ghost" data-pvhide="${sc}" title="Ocultar este painel (reative em Painéis no topo)" aria-label="Ocultar painel">${EYE_OFF}</button>` : ''}<button class="btn small ghost" data-dclear="${sc}" title="Desmarcar todas as missões deste período">Desmarcar tudo</button></div>
           <div class="scroll dtbl" style="width:${P.width}px;--n:${Math.max(P.all.length, 1)}">${P.html}</div></div>`;
       }).join('');
       updateSub(); fit(); return;
@@ -1178,6 +1187,13 @@
     const solo = T.closest('[data-solo]');
     if (solo) { S.hidden = {}; for (const t of liveTasks(scope)) if (t.id !== solo.dataset.solo) S.hidden[t.id] = true; save(); renderTable(); return; }
     if (T.closest('[data-showall]')) { for (const t of S.tasks[scOf(T)]) delete S.hidden[t.id]; save(); renderTable(); return; }
+    const pv = T.closest('[data-pvis]'), ph = T.closest('[data-pvhide]');
+    if (pv || ph) {
+      const k = (pv || ph).dataset.pvis || (pv || ph).dataset.pvhide, o = k === 'weekly' ? 'daily' : 'weekly';
+      if (!S.paneHide) S.paneHide = {};
+      if (S.paneHide[k] && pv) delete S.paneHide[k]; else if (!S.paneHide[o]) S.paneHide[k] = true;   // sempre sobra um painel
+      save(); renderTable(); return;
+    }
     const dc = T.closest('[data-dclear]');
     if (dc) { const sc = dc.dataset.dclear; withUndo(`${sc === 'weekly' ? 'Semanais' : 'Diárias'} limpas`, () => { S.done[sc].map = {}; }, sc); return; }
     const sa = T.closest('[data-setawk]');

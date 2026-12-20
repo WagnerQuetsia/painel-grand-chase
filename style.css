@@ -1483,3 +1483,9 @@ thead th.task { padding-left: 12px; padding-right: 12px; }
 /* cabeçalho de coluna: espaço reservado nos dois lados para o olho nunca cobrir nome/contador */
 thead th.task { padding-left: 22px; padding-right: 22px; }
 .hidecol { right: 3px; }
+/* painéis ocultos: o que sobra fica centralizado */
+.head .seg.pvis { display: none; }
+.head.dualmode .seg.pvis { display: inline-flex; }
+.dual.one { justify-content: center; }
+.dual .dhd .btn svg { width: 14px; height: 14px; display: block; }
+.dual .dhd [data-pvhide] { padding: 3px 7px; }
