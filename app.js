@@ -689,14 +689,16 @@
     const rcell = (t, c, ru, d) => {
       const cnt = x => ru.filter(e => e.f === x).length, sum = ['2F', '3F'].map(x => cnt(x) ? cnt(x) + '× ' + x : '').filter(Boolean).join(' · ');
       const sign = x => { const n = cnt(x); return `<button type="button" class="rf ${x === '2F' ? 'f2' : 'f3'}${n ? ' on' : ''}" data-rc data-f="${x}" data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: somar ${x} (${n} feita${n === 1 ? '' : 's'})" title="${x}: ${n}× neste período. Clique: +${x} (+${esc(S.rewards[x])} ${rewardLabel(t.id)}). Botão direito: desfazer um">${x}${n > 1 ? `<sup>${n}</sup>` : ''}</button>`; };
-      return `<span class="rcell${d && !ru.length ? ' nofl' : ''}" title="${sum ? sum + ' neste período' : d ? 'Marcada sem itens' : ''}">${sign('2F')}${sign('3F')}</span>`;
+      return `<span class="rcell" title="${sum ? sum + ' neste período' : ''}">${sign('2F')}${sign('3F')}</span>`;
     };
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
     const body = all.map(c => {
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
         const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id];
-        if (rw) { const ru = d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [], st = ru.length >= 2 || (d && !ru.length) ? 2 : ru.length === 1 ? 1 : 0; return `<td class="rwc s${st}">${rcell(t, c, ru, d)}</td>`; }
+        const ru = rw && d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [];
+        // marcada sem itens: mesmo marcador de concluído das outras colunas (sem 2F/3F; clicar desmarca)
+        if (rw && !(d && !ru.length)) { const st = ru.length >= 2 ? 2 : ru.length === 1 ? 1 : 0; return `<td class="rwc s${st}">${rcell(t, c, ru, d)}</td>`; }
         return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
