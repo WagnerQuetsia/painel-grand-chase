@@ -302,7 +302,10 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 
 /* missões do Vazio: selo do andar/contagem na célula e menu para escolher 2F / 3F */
 td.rpt { position: relative; }
-.rpn { position: absolute; top: 50%; right: var(--s-2); transform: translateY(-50%); font-size: 11px; font-weight: 800; padding: 0 var(--s-1); border-radius: 999px; background: var(--ok-bg); color: var(--ok); line-height: 16px; pointer-events: none; }
+.rpn { display: inline-flex; gap: var(--s-2); margin-left: var(--s-2); vertical-align: middle; font-size: 11px; font-weight: 800; color: var(--ok); white-space: nowrap; pointer-events: none; }
+.rpf { display: inline-flex; align-items: baseline; gap: 2px; padding: 1px var(--s-2); border-radius: 999px; background: var(--ok-bg); line-height: 16px; }
+.rpf i { font-style: normal; opacity: .85; }
+td.rpt { white-space: nowrap; }
 #rwpop { position: fixed; z-index: 60; min-width: 220px; padding: var(--s-2); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); display: grid; gap: var(--s-1); }
 #rwpop .rwh { display: flex; align-items: baseline; gap: var(--s-2); padding: var(--s-1) var(--s-2) var(--s-2); border-bottom: 1px solid var(--line); }
 #rwpop .rwh b { color: var(--accent); font-size: var(--fs-sm); }
@@ -331,3 +334,8 @@ td.rpt { position: relative; }
 .aname .arow { display: flex; gap: var(--s-2); }
 .aname .arow input { flex: 1; min-width: 0; }
 .acct .at { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* colunas com recompensa: ✓/✗ alinhados à esquerda para o resumo (3× 2F  2× 3F) caber ao lado */
+td.rwc { text-align: left; padding-left: var(--s-5); }
+thead th.rwc { text-align: left; padding-left: var(--s-5); }
+th.rwc .th-in { align-items: flex-start; }

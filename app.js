@@ -639,7 +639,7 @@
     const head = tasks.map(t => {
       const n = all.filter(c => isDone(sc, t.id, c.id)).length, tot = all.length;
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
-      return `<th class="task" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span><span class="cnt ${cls}">${n}/${tot}</span></div>
+      return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span><span class="cnt ${cls}">${n}/${tot}</span></div>
       <button class="hidecol" data-hide="${esc(t.id)}" aria-label="Ocultar coluna ${esc(tname(t))}" title="Ocultar esta coluna">${EYE_OFF}</button></th>`;
     }).join('');
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
@@ -647,8 +647,9 @@
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
         const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id], ru = rw && d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [];
-        const extra = ru.length ? `<b class="rpn" title="${ru.length > 1 ? ru.length + ' vezes neste período' : 'Andar ' + ru[0].f}">${ru.length > 1 ? ru.length + '×' : ru[0].f}</b>` : '';
-        return `<td class="${ru.length ? 'rpt' : ''}"><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button>${extra}</td>`;
+        const fl = f => { const n = ru.filter(e => e.f === f).length; return n ? `<span class="rpf">${n > 1 ? `<i>${n}×</i>` : ''}${f}</span>` : ''; };
+        const extra = ru.length ? `<span class="rpn" title="${['2F', '3F'].map(f => { const n = ru.filter(e => e.f === f).length; return n ? n + (n === 1 ? ' vez ' : ' vezes ') + f : ''; }).filter(Boolean).join(' · ')} neste período">${fl('2F')}${fl('3F')}</span>` : '';
+        return `<td class="${rw ? 'rwc' : ''}${ru.length ? ' rpt' : ''}"><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button>${extra}</td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
         ${avatar(c)}<button class="nm" data-row="${c.id}" title="Marcar/desmarcar todas as missões de ${esc(c.name)}">${esc(c.name)}</button></div></td>${cells}</tr>`;
@@ -707,7 +708,8 @@
 
 
   const NAMEW = 132, COLW = 112, PANEMIN = 412;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
-  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
+  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52, S.missionRewards[t.id] ? 156 : 0);   // missão com recompensa: sobra espaço para "3× 2F  2× 3F"
+  const colW0 = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
   const clsName = id => clsList(id)[S.chars[id].cls] || '—';
