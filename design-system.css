@@ -363,3 +363,22 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 .rf.rmk { color: var(--ok); padding: 2px 3px; } .rf.rmk svg { width: 13px; height: 13px; display: block; stroke-width: 3; }
 td.rwc:hover .rf.rmk { opacity: .7; }
 .rmk-ph { width: 19px; height: 1px; flex: none; }
+
+/* portão de acesso: tela de login antes do painel */
+body.gated .app, body.gated #toast, body.gated #tip { display: none !important; }
+#gate { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--s-4); overflow: auto; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 10%, var(--bg)) 0%, var(--bg) 60%); }
+.gcard { width: min(420px, 100%); max-height: none; overflow: visible; padding: var(--s-6, 28px) var(--s-5, 24px); }
+.gcard h2 { margin: var(--s-3) 0 var(--s-1); font-size: 20px; }
+.gcard form input[type=email], .gcard form input[type=password] { width: 100%; }
+.gbrand { font-size: 22px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+.gbrand small { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.gcard .amodes { margin-top: var(--s-4); }
+.areq { margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+.areq h3 { margin: 0 0 var(--s-2); font-size: 14px; display: flex; align-items: center; gap: var(--s-2); }
+.arq { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; }
+.arq + .arq { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.arq .ae { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.arq .ae small { display: block; font-weight: 600; color: var(--muted); font-size: 12px; }
+.arq.pendente .ae small { color: var(--warn); }
+.arq .abt { display: inline-flex; gap: var(--s-2); flex: none; }
+.abadge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--warn); color: #1d1500; font: 800 11px/18px inherit; font-style: normal; text-align: center; }

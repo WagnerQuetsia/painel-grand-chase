@@ -14,7 +14,7 @@
 
   // "apagar ao fechar": enquanto há uma aba aberta ela marca presença (HB). Se ninguém marcou há mais de 20 s,
   // o painel foi fechado: ao abrir de novo, apaga sessão e dados locais ANTES de o painel carregá-los.
-  const VOL = 'gcpanel.volatile', HB = 'gcpanel.hb', WIPE = [DATA, TSK, BAK, 'gcpanel.linked', 'gcpanel.lastBackup', SK];
+  const VOL = 'gcpanel.volatile', HB = 'gcpanel.hb', WIPE = [DATA, TSK, BAK, 'gcpanel.linked', 'gcpanel.lastBackup', SK, 'gcpanel.appr'];
   const volatile = () => lget(VOL) !== '0';
   if (lget(SK) && volatile() && now() - (+lget(HB) || 0) > 20000) WIPE.filter(k => k !== SK).forEach(ldel);
   setInterval(() => { if (lget(SK)) lset(HB, String(now())); }, 5000);
@@ -24,13 +24,19 @@
   let status = sess ? 'idle' : 'off';     // off | idle | sync | ok | err | offline
   let msg = '', sentTo = '', timer = 0, busy = false, lastOk = 0, authErr = '', amode = lget('gcpanel.pw') === '1' ? 'pass' : 'link', pwOpen = false, pwOk = '', nameMsg = { t: '', ok: true };
 
+  // ---------- portão de acesso: sem login e sem aprovação, o painel nem aparece ----------
+  // gstate: login | check | pending | denied | error | sent (link enviado) | confirm (cadastro criado)
+  const APPR = 'gcpanel.appr';
+  let gstate = sess ? 'check' : 'login', gtab = 'pass', gmsg = '', gmail = '', unlocked = false, isAdmin = false, reqs = [], reqErr = '';
+  document.body.classList.add('gated');
+
   // ---------- retorno do link mágico: #access_token=...&refresh_token=... ----------
   function readHash() {
     const h = location.hash.slice(1);
     if (!/(^|&)(access_token|error)=/.test(h)) return false;
     const p = new URLSearchParams(h);
     history.replaceState(null, '', location.pathname + location.search);
-    if (p.get('error')) { authErr = p.get('error_description') || p.get('error'); return true; }
+    if (p.get('error')) { authErr = p.get('error_description') || p.get('error'); gmsg = authErr; return true; }
     sess = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: +p.get('expires_at') ? +p.get('expires_at') * 1000 : now() + (+p.get('expires_in') || 3600) * 1000, user: null };
     lset(SK, JSON.stringify(sess)); lset(HB, String(now())); status = 'idle'; return true;
   }
@@ -80,7 +86,7 @@
     await authed('/rest/v1/paineis?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: u.id, dados }) });
   }
   async function run(fn) {
-    if (!sess || busy) return false; busy = true; status = 'sync'; changed();
+    if (!sess || busy || !unlocked) return false; busy = true; status = 'sync'; changed();
     try { await fn(); status = 'ok'; lastOk = now(); msg = ''; return true; }
     catch (e) { status = navigator.onLine === false || e instanceof TypeError ? 'offline' : 'err'; msg = status === 'offline' ? 'Sem conexão. Suas alterações ficam neste navegador e serão enviadas quando a internet voltar.' : 'Não foi possível sincronizar agora. Suas alterações continuam salvas neste navegador e serão reenviadas. Detalhe: ' + e.message; if (sess) schedule(30000); return false; }
     finally { busy = false; changed(); }
@@ -99,10 +105,10 @@
       else lset('gcpanel.linked', uid);
     });
   }
-  function schedule(ms) { clearTimeout(timer); timer = setTimeout(() => { timer = 0; if (sess) run(push); }, ms); }
+  function schedule(ms) { clearTimeout(timer); timer = setTimeout(() => { timer = 0; if (sess && unlocked) run(push); }, ms); }
 
   const L = {
-    touch() { lset(TSK, String(now())); if (sess) { status = 'sync'; changed(); schedule(1500); } },
+    touch() { lset(TSK, String(now())); if (sess && unlocked) { status = 'sync'; changed(); schedule(1500); } },
     user: () => sess && sess.user, status: () => status, message: () => msg, loggedIn: () => !!sess, sync,
     async signIn(email) {
       const back = location.origin + location.pathname;
@@ -120,6 +126,17 @@
       setSess({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: now() + (j.expires_in || 3600) * 1000, user: j.user ? { id: j.user.id, email: j.user.email, name: cleanName(j.user.user_metadata && j.user.user_metadata.name) } : null });
       lset('gcpanel.pw', '1'); status = 'idle'; location.reload();
     },
+    // criar conta: fica "pendente" até o administrador aprovar
+    async signUp(email, password) {
+      const j = await api('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email, password }) });
+      if (j && j.access_token) {
+        setSess({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: now() + (j.expires_in || 3600) * 1000, user: j.user ? { id: j.user.id, email: j.user.email, name: '' } : null });
+        lset('gcpanel.pw', '1'); location.reload(); return 'in';
+      }
+      return 'confirm';
+    },
+    // sair sem perguntar (tela de aguardo: não há nada a perder)
+    signOutQuiet() { clearTimeout(timer); timer = 0; setSess(null); WIPE.forEach(ldel); ldel(HB); location.reload(); },
     // nome de perfil: aparece no menu ao lado da nuvem; fica na conta (user_metadata) e é copiado neste navegador
     async setName(name) {
       name = cleanName(name); if (!sess) return;
@@ -146,6 +163,127 @@
   };
   window.Cloud = L;
 
+
+  // ---------- portão: telas de entrada, aguardo e aprovação ----------
+  const MAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const BRAND = '<div class="gbrand">Grand Chase<small>Painel de controle</small></div>';
+  function gateHTML() {
+    const err = gmsg ? `<p class="am err">${esc(gmsg)}</p>` : '';
+    const u = sess && sess.user;
+    if (gstate === 'check') return `${BRAND}<p class="am">Verificando seu acesso…</p>`;
+    if (gstate === 'pending') return `${BRAND}<h2>Aguardando aprovação</h2>
+      <p class="am">Sua conta${u && u.email ? ' <b>' + esc(u.email) + '</b>' : ''} foi criada e está esperando a aprovação do administrador. Assim que ele aprovar, o painel libera.</p>${err}
+      <div class="aact"><button class="btn primary" data-gcheck>Verificar de novo</button><button class="btn ghost" data-gout>Sair</button></div>`;
+    if (gstate === 'denied') return `${BRAND}<h2>Acesso não autorizado</h2>
+      <p class="am">O administrador não liberou o acesso desta conta${u && u.email ? ' (<b>' + esc(u.email) + '</b>)' : ''}.</p>
+      <div class="aact"><button class="btn ghost" data-gout>Sair</button></div>`;
+    if (gstate === 'error') return `${BRAND}<h2>Não foi possível verificar</h2>
+      <p class="am err">${esc(gmsg || 'Falha de conexão.')}</p>
+      <div class="aact"><button class="btn primary" data-gcheck>Tentar de novo</button><button class="btn ghost" data-gout>Sair</button></div>`;
+    if (gstate === 'sent') return `${BRAND}<h2>Confira seu e-mail</h2>
+      <p class="am">Enviamos um link de acesso para <b>${esc(gmail)}</b>. Abra o e-mail <b>neste navegador</b> e clique no link. Pode levar um minuto; veja também o spam.</p>
+      <div class="aact"><button class="btn ghost" data-gback>Voltar</button></div>`;
+    if (gstate === 'confirm') return `${BRAND}<h2>Cadastro criado</h2>
+      <p class="am">Enviamos um e-mail de confirmação para <b>${esc(gmail)}</b>. Confirme por lá e depois entre aqui. Em seguida, o administrador precisa aprovar seu acesso.</p>
+      <div class="aact"><button class="btn primary" data-gback>Ir para o login</button></div>`;
+    const tabs = `<div class="amodes" role="tablist" aria-label="Acesso"><button type="button" role="tab" data-gtab="pass" aria-selected="${gtab === 'pass'}">Entrar</button><button type="button" role="tab" data-gtab="new" aria-selected="${gtab === 'new'}">Criar conta</button><button type="button" role="tab" data-gtab="link" aria-selected="${gtab === 'link'}">Link por e-mail</button></div>`;
+    const head = `${BRAND}<h2>Acesso restrito</h2><p class="am">Entre para usar o painel. Contas novas só liberam depois que o administrador aprovar.</p>${err}${tabs}`;
+    if (gtab === 'new') return `${head}<form data-gnewform autocomplete="on"><label class="al" for="gemail">E-mail</label><input id="gemail" name="username" type="email" autocomplete="username" placeholder="voce@exemplo.com" required>
+      <label class="al" for="gp1">Senha <small>(mínimo 8 caracteres)</small></label><input id="gp1" type="password" autocomplete="new-password" minlength="8" required>
+      <label class="al" for="gp2">Repita a senha</label><input id="gp2" type="password" autocomplete="new-password" minlength="8" required>
+      <p class="am err" id="gerr" hidden></p><div class="aact"><button class="btn primary" type="submit">Criar conta e pedir acesso</button></div></form>`;
+    if (gtab === 'link') return `${head}<form data-glinkform><label class="al" for="gemail">E-mail</label><input id="gemail" type="email" autocomplete="email" placeholder="voce@exemplo.com" required>
+      <p class="am err" id="gerr" hidden></p><div class="aact"><button class="btn primary" type="submit">Enviar link de acesso</button></div></form>`;
+    return `${head}<form data-gpassform autocomplete="on"><label class="al" for="gemail">E-mail</label><input id="gemail" name="username" type="email" autocomplete="username" placeholder="voce@exemplo.com" required>
+      <label class="al" for="gpass">Senha</label><input id="gpass" name="password" type="password" autocomplete="current-password" required>
+      <p class="am err" id="gerr" hidden></p><div class="aact"><button class="btn primary" type="submit">Entrar</button></div></form>`;
+  }
+  function renderGate() {
+    const g = $('#gate'); if (!g || unlocked) return;
+    const had = document.activeElement && document.activeElement.id, val = $('#gemail') && $('#gemail').value;
+    $('#gcard').innerHTML = gateHTML();
+    if (val && $('#gemail')) $('#gemail').value = val;
+    const f = $('#gemail'); if (f && !had) setTimeout(() => f.focus(), 30);
+  }
+  function unlock() {
+    if (unlocked) return; unlocked = true;
+    document.body.classList.remove('gated'); $('#gate') && $('#gate').remove();
+    dispatchEvent(new Event('resize')); renderBtn(); sync();
+    if (isAdmin) { loadReqs(); setInterval(() => { if (!document.hidden) loadReqs(); }, 60000); }
+  }
+  let pollT = 0;
+  async function checkAccess() {
+    gstate = 'check'; gmsg = ''; renderGate();
+    try {
+      const u = await me(), q = '/rest/v1/perfis?select=status,admin&user_id=eq.' + encodeURIComponent(u.id);
+      let rows = await authed(q, {});
+      if (!rows || !rows[0]) {            // conta anterior ao sistema de aprovação: registra o pedido
+        try { await authed('/rest/v1/perfis', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: u.id, email: u.email || '', status: 'pendente' }) }); } catch (e) { /* já existe */ }
+        rows = await authed(q, {});
+      }
+      const p = rows && rows[0];
+      if (p && p.status === 'aprovado') { isAdmin = !!p.admin; lset(APPR, u.id); unlock(); return; }
+      ldel(APPR); gstate = p && p.status === 'recusado' ? 'denied' : 'pending';
+      if (gstate === 'pending') { clearTimeout(pollT); pollT = setTimeout(() => { if (!unlocked && sess && gstate === 'pending') checkAccess(); }, 30000); }   // confere sozinho a cada 30 s
+    } catch (e) {
+      if (!sess) { gstate = 'login'; gmsg = 'Sessão expirada. Entre de novo.'; renderGate(); return; }
+      if ((navigator.onLine === false || e instanceof TypeError) && sess.user && lget(APPR) === sess.user.id) { unlock(); return; }   // sem internet: libera quem já foi aprovado neste navegador
+      gstate = 'error'; gmsg = navigator.onLine === false || e instanceof TypeError ? 'Sem conexão com o servidor. Verifique a internet.' : 'O servidor recusou a consulta. ' + e.message;
+    }
+    renderGate();
+  }
+  function mountGate() {
+    const g = document.createElement('div'); g.id = 'gate'; g.innerHTML = '<div class="cmodal amodal gcard" id="gcard" role="dialog" aria-modal="true" aria-label="Acesso ao painel"></div>';
+    document.body.appendChild(g); renderGate();
+    g.addEventListener('click', e => {
+      const t = e.target;
+      if (t.closest('[data-gtab]')) { gtab = t.closest('[data-gtab]').dataset.gtab; gmsg = ''; renderGate(); setTimeout(() => $('#gemail') && $('#gemail').focus(), 30); }
+      else if (t.closest('[data-gcheck]')) checkAccess();
+      else if (t.closest('[data-gout]')) L.signOutQuiet();
+      else if (t.closest('[data-gback]')) { gstate = 'login'; gtab = 'pass'; gmsg = ''; renderGate(); }
+    });
+    g.addEventListener('submit', async e => {
+      e.preventDefault(); const f = e.target, btn = f.querySelector('[type=submit]'), em = ($('#gemail').value || '').trim();
+      const show = m => { const er = $('#gerr'); if (er) { er.textContent = m; er.hidden = false; } btn.disabled = false; };
+      if (!MAIL_RE.test(em)) return show('Digite um e-mail válido, por exemplo nome@exemplo.com.');
+      btn.disabled = true;
+      try {
+        if (f.matches('[data-gpassform]')) { if (!$('#gpass').value) return show('Digite a senha.'); await L.signInPassword(em, $('#gpass').value); }
+        else if (f.matches('[data-glinkform]')) { await L.signIn(em); gmail = em; gstate = 'sent'; renderGate(); }
+        else if (f.matches('[data-gnewform]')) {
+          const a = $('#gp1').value, b = $('#gp2').value;
+          if (a.length < 8) return show('Use pelo menos 8 caracteres.');
+          if (a !== b) return show('As duas senhas não são iguais.');
+          if (await L.signUp(em, a) === 'confirm') { gmail = em; gstate = 'confirm'; renderGate(); }
+        }
+      } catch (err) { show(/^HTTP/.test(err.message) ? 'Não foi possível concluir agora. ' + (/signup|disabled|not allowed/i.test(err.message) ? 'Novos cadastros estão desativados. ' : '') + 'Detalhe: ' + err.message : err.message); }
+    });
+    if (sess) checkAccess(); else if (gmsg) renderGate();
+  }
+
+  // ---------- administrador: solicitações de acesso ----------
+  async function loadReqs() {
+    try { reqs = await authed('/rest/v1/perfis?select=user_id,email,status,admin,criado&order=criado.desc', {}) || []; } catch (e) { /* mantém a lista anterior */ }
+    changed();
+  }
+  async function setStatus(uid, st) {
+    reqErr = '';
+    await authed('/rest/v1/perfis?user_id=eq.' + encodeURIComponent(uid), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: st }) });
+    await loadReqs();
+  }
+  const nPend = () => reqs.filter(r => r.status === 'pendente').length;
+  function reqsHTML() {
+    if (!isAdmin) return '';
+    const mine = sess && sess.user && sess.user.id, list = reqs.filter(r => r.user_id !== mine).sort((a, b) => (a.status === 'pendente' ? 0 : 1) - (b.status === 'pendente' ? 0 : 1));
+    const tag = { pendente: 'Pendente', aprovado: 'Aprovado', recusado: 'Recusado' };
+    const date = r => new Date(r.criado).toLocaleDateString('pt-BR');
+    return `<div class="areq"><h3>Solicitações de acesso${nPend() ? ` <span class="cnt warn">${nPend()} pendente${nPend() > 1 ? 's' : ''}</span>` : ''}</h3>
+      ${reqErr ? `<p class="am err">${esc(reqErr)}</p>` : ''}
+      ${list.length ? list.map(r => `<div class="arq ${r.status}"><span class="ae">${esc(r.email)}<small>${tag[r.status]} · cadastro em ${date(r)}</small></span><span class="abt">
+        ${r.status !== 'aprovado' ? `<button class="btn small primary" data-areq="${esc(r.user_id)}:aprovado">Aprovar</button>` : ''}
+        ${r.status !== 'recusado' ? `<button class="btn small ghost" data-areq="${esc(r.user_id)}:recusado">${r.status === 'aprovado' ? 'Revogar' : 'Recusar'}</button>` : ''}</span></div>`).join('') : '<p class="am"><small>Nenhuma solicitação ainda.</small></p>'}</div>`;
+  }
+
   // ---------- interface: botão na barra lateral + janela ----------
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z"/></svg>';
   function label() {
@@ -155,7 +293,7 @@
   }
   function renderBtn() {
     const b = $('#acct'); if (!b) return; const [t, s] = label();
-    b.innerHTML = `${ICON}<span class="at">${esc(t)}${s ? `<small class="as ${status}">${s}</small>` : ''}</span>`;
+    b.innerHTML = `${ICON}<span class="at">${esc(t)}${s ? `<small class="as ${status}">${s}</small>` : ''}</span>${isAdmin && nPend() ? `<i class="abadge" title="Solicitações de acesso pendentes">${nPend()}</i>` : ''}`;
   }
   function dlgBody() {
     const u = sess && sess.user;
@@ -173,6 +311,7 @@
         <p class="am err" id="apwerr" hidden></p>
         <div class="aact"><button class="btn primary" type="submit">Salvar senha</button><button class="btn ghost" type="button" data-apwcancel>Cancelar</button></div></form>`
       : `<div class="aact"><button class="btn" data-apwopen>${lget('gcpanel.pw') === '1' ? 'Alterar senha' : 'Criar senha de acesso'}</button></div><p class="am"><small>Com senha você entra sem esperar e-mail; o navegador pode preencher para você.</small></p>`}
+      ${reqsHTML()}
       <div class="aact"><button class="btn" data-async>Sincronizar agora</button><button class="btn ghost" data-aout>Sair da conta</button></div>`;
     return `<div class="adh"><h2>Entrar para sincronizar</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       ${authErr ? `<p class="am err">${esc(authErr)}</p>` : ''}
@@ -206,6 +345,11 @@
       else if (t.closest('[data-apwcancel]')) { pwOpen = false; changed(); }
       else if (t.closest('[data-aclose]')) closeDlg();
       else if (t.closest('[data-aout]')) { if (await L.signOut()) closeDlg(); }
+      else if (t.closest('[data-areq]')) {
+        const [uid, st] = t.closest('[data-areq]').dataset.areq.split(':'), r = reqs.find(x => x.user_id === uid), nome = r ? r.email : 'este usuário';
+        if (st !== 'aprovado' && window.GCConfirm && !(await window.GCConfirm({ title: (st === 'recusado' && r && r.status === 'aprovado' ? 'Revogar' : 'Recusar') + ' acesso?', text: nome + ' ' + (r && r.status === 'aprovado' ? 'perde o acesso ao painel e aos dados salvos (que continuam guardados).' : 'não poderá usar o painel.'), ok: 'Confirmar', danger: true }))) return;
+        try { await setStatus(uid, st); } catch (err) { reqErr = 'Não foi possível atualizar: ' + err.message; changed(); }
+      }
       else if (t.closest('[data-aagain]')) { sentTo = ''; changed(); }
       else if (t.closest('[data-async]')) sync();
       else if (t.closest('[data-asend]')) {
@@ -242,13 +386,12 @@
     d.addEventListener('change', e => { if (e.target.matches('[data-avol]')) lset(VOL, e.target.checked ? '1' : '0'); });
     d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aemail' && $('[data-asend]')) $('[data-asend]').click(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && d.classList.contains('open')) { e.stopPropagation(); closeDlg(); } }, true);
-    renderBtn(); if (authErr) openDlg();
-    if (sess) { me().catch(() => {}).then(() => { renderBtn(); return sync(); }); }
+    renderBtn(); mountGate();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   document.addEventListener('visibilitychange', () => {
-    if (!sess) return;
+    if (!sess || !unlocked) return;
     if (document.hidden) { if (pending()) { clearTimeout(timer); timer = 0; run(push); } } else sync();
   });
-  addEventListener('online', () => { if (sess) sync(); });
+  addEventListener('online', () => { if (sess && unlocked) sync(); });
 })();

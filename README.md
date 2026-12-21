@@ -9,7 +9,9 @@ Os dados ficam no navegador (`localStorage`, chave `gcpanel.v1`). Em Configuraç
 ## Sincronização (Supabase)
 
 - `cloud.js` faz login por link de e-mail e guarda um documento JSON por pessoa na tabela `paineis` (RLS: cada um só acessa o próprio).
-- Banco: rode `supabase/schema.sql` no SQL Editor do projeto.
+- Banco: rode `supabase/schema.sql` e, depois, `supabase/aprovacao.sql` no SQL Editor do projeto.
+- **Acesso restrito:** o painel só aparece depois do login e da aprovação. Contas novas ficam "pendentes"; o administrador (a conta mais antiga, definida por `aprovacao.sql`) aprova ou recusa em Conta › Solicitações de acesso. A regra vale no banco (RLS), não só na tela.
+- Mantenha **Authentication › Sign In / Providers › Email** ligado e "Allow new users to sign up" ligado, senão ninguém consegue pedir acesso.
 - No Supabase › Authentication › URL Configuration: coloque o endereço publicado do painel em **Site URL** e em **Redirect URLs**.
 - Só a chave pública (publishable) está no código. Nunca coloque `secret`/`service_role` aqui.
 - Regras: na primeira vez que um navegador entra numa conta, o que já está na nuvem vence (o local vai para `gcpanel.v1.bak`); depois vale o mais recente.
