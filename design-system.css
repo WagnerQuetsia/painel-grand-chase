@@ -187,7 +187,6 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
   .cnav { position: absolute; top: var(--s-2); right: var(--s-2); }
 }
 /* painéis lado a lado: a tabela preenche toda a largura do card */
-.dual .dtbl table { width: auto; }
 
 /* ---------- Modal de configurações: linhas de missão/equipamento ---------- */
 /* a regra .trow (grade) de outra tela vazava para cá: aqui é sempre uma linha flexível */
@@ -224,3 +223,9 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .dual .dp.cmp .dhd { flex-wrap: wrap; row-gap: var(--s-1); }
 .dual .dp.cmp .dhd .sp { flex: 1 1 0; }
 .dual .dp.cmp .dsub { order: 9; flex: 1 1 100%; width: 0; min-width: 100%; }
+/* coluna de preenchimento: só nos painéis lado a lado; absorve a largura que sobra
+   para que as colunas reais fiquem coladas aos nomes e o fundo cubra o card inteiro */
+.fx { display: none; padding: 0; }
+.dual .th.fx, .dual th.fx, .dual td.fx { display: table-cell; }
+.dual col.fx { display: table-column; }
+.dual .dtbl table { width: 100%; }

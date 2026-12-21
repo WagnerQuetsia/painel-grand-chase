@@ -538,13 +538,13 @@
       const cells = tasks.map(t => {
         const d = isDone(sc, t.id, c.id);
         return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
-      }).join('');
+      }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
         ${avatar(c)}<button class="nm" data-row="${c.id}" title="Marcar/desmarcar todas as missões de ${esc(c.name)}">${esc(c.name)}</button></div></td>${cells}</tr>`;
     }).join('');
     const html = !all.length ? `<div class="empty">Nenhum personagem ativo. Marque quem acompanhar no menu Personagens.</div>`
       : !tasks.length ? `<div class="empty">Todas as colunas estão ocultas.<br><button class="btn small" data-showall style="margin-top:12px">Mostrar todas</button></div>`
-      : `<table style="min-width:${NAMEW + tasks.reduce((a, t) => a + colW(t), 0)}px"><colgroup><col style="width:${NAMEW}px">${tasks.map(t => `<col style="width:${colW(t)}px">`).join('')}</colgroup><thead><tr><th scope="col">Personagem</th>${head}</tr></thead>
+      : `<table style="min-width:${NAMEW + tasks.reduce((a, t) => a + colW(t), 0)}px"><colgroup><col style="width:${NAMEW}px">${tasks.map(t => `<col style="width:${colW(t)}px">`).join('')}<col class="fx"></colgroup><thead><tr><th scope="col">Personagem</th>${head}<th class="fx" aria-hidden="true"></th></tr></thead>
       <tbody>${body}</tbody></table>`;
     return { html, all, tasks, allTasks, width: tasks.length ? NAMEW + tasks.reduce((a, t) => a + colW(t), 0) : 0 };
   }
@@ -593,7 +593,7 @@
   }
 
 
-  const NAMEW = 132, COLW = 112, PANEMIN = 390;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
+  const NAMEW = 132, COLW = 112, PANEMIN = 412;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
   const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
