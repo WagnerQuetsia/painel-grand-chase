@@ -316,7 +316,6 @@
   const rewardRuns = (sc, tid, cid) => S.mlog.filter(e => e.ref === `${sc}:${tid}:${cid}` && e.per === S.done[sc].key);
   const rewardLabel = tid => { const c = ITEM_COLS.find(c => c.k === S.missionRewards[tid]); return c ? c.short : ''; };
   const curFloor = tid => S.floorBy[tid] === '2F' ? '2F' : '3F';
-  const floorChip = t => { const f = curFloor(t.id), o = f === '2F' ? '3F' : '2F'; return `<button type="button" class="fchip ${f === '2F' ? 'f2' : 'f3'}" data-flc="${esc(t.id)}" title="Andar padrão: ${f} (+${esc(S.rewards[f])} ${rewardLabel(t.id)} por clique). Clique para trocar para ${o}" aria-label="Andar padrão ${f}. Trocar para ${o}">${f}</button>`; };
   function grantRun(sc, tid, cid, f) {
     const k = S.missionRewards[tid]; if (!k || !BYID[cid] || !S.rewards[f]) return;
     const [aw, al] = splitFrag(S.rewards[f]), [w, l] = splitFrag((S.items[cid] || {})[k]);
@@ -346,6 +345,22 @@
   // menu de contexto (botão direito / segurar): outro andar só desta vez, desfazer a última, desmarcar
   let rwPop = null;
   const closeRwPop = () => { document.getElementById('rwpop')?.remove(); rwPop = null; };
+  function openColPop(th, x, y) {
+    closeRwPop();
+    const sc = scOf(th), tid = th.dataset.task, lbl = rewardLabel(tid), any = activeChars().some(c => isDone(sc, tid, c.id));
+    const el = document.createElement('div'); el.id = 'rwpop'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Coluna inteira');
+    el.innerHTML = '<div class="rwh">Quem ainda não fez</div>' + ['2F', '3F'].map(f => `<button type="button" role="menuitem" data-rwa="all:${f}"><b class="${f === '2F' ? 'f2' : 'f3'}">+${f}</b><span>${esc(S.rewards[f])} ${lbl}</span></button>`).join('')
+      + (any ? '<hr><button type="button" role="menuitem" class="rwo" data-rwa="clr:">Desmarcar todos</button>' : '');
+    document.body.appendChild(el);
+    const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
+    rwPop = { sc, tid, col: true }; el.querySelector('button').focus();
+  }
+  function unmarkColumn(sc, tid) {
+    const t = S.tasks[sc].find(x => x.id === tid), all = activeChars();
+    askDialog({ title: `Desmarcar «${tname(t)}»?`, text: `Isso desmarca a missão de todos os personagens e devolve os itens somados por ela em Materiais.\n\nVocê poderá desfazer logo em seguida.`, ok: 'Desmarcar todos', danger: true })
+      .then(ok => { if (ok) withUndo(`${tname(t)}: coluna desmarcada`, () => all.forEach(c => setDone(sc, tid, c.id, false)), sc); });
+  }
   function openRwPop(cell, x, y) {
     closeRwPop();
     const sc = scOf(cell), tid = cell.dataset.t, cid = cell.dataset.c, lbl = rewardLabel(tid), done = isDone(sc, tid, cid), n = rewardRuns(sc, tid, cid).length;
@@ -357,7 +372,7 @@
     el.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
     rwPop = { sc, tid, cid }; el.querySelector('button').focus();
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#rwpop [data-rwa]'); if (!b || !rwPop) return; const { sc, tid, cid } = rwPop, [a, f] = b.dataset.rwa.split(':'); closeRwPop(); rwAction(sc, tid, cid, a, f); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#rwpop [data-rwa]'); if (!b || !rwPop) return; const { sc, tid, cid, col } = rwPop, [a, f] = b.dataset.rwa.split(':'); closeRwPop(); if (col) { if (a === 'all') bulkReward(sc, tid, f); else unmarkColumn(sc, tid); return; } rwAction(sc, tid, cid, a, f); });
   document.addEventListener('mousedown', e => { if (rwPop && !e.target.closest('#rwpop')) closeRwPop(); });
   document.addEventListener('keydown', e => { if (rwPop && e.key === 'Escape') { closeRwPop(); e.stopPropagation(); } }, true);
   addEventListener('resize', closeRwPop);
@@ -367,8 +382,8 @@
   document.addEventListener('pointerdown', e => { const c = e.pointerType === 'touch' && e.target.closest && e.target.closest('[data-rc]'); if (!c) return; lpFired = false; clearTimeout(lpT); lpT = setTimeout(() => { lpFired = true; const r = c.getBoundingClientRect(); openRwPop(c, r.left, r.bottom + 4); }, 500); });
   ['pointerup', 'pointercancel', 'pointermove'].forEach(ev => document.addEventListener(ev, () => clearTimeout(lpT)));
   // soma o andar padrão para quem ainda não fez a missão neste período
-  async function bulkReward(sc, tid) {
-    const f = curFloor(tid), lbl = rewardLabel(tid), t = S.tasks[sc].find(x => x.id === tid);
+  async function bulkReward(sc, tid, f) {
+    const lbl = rewardLabel(tid), t = S.tasks[sc].find(x => x.id === tid);
     const who = activeChars().filter(c => !isDone(sc, tid, c.id));
     if (!who.length) return toast('Todos já fizeram esta missão neste período.');
     const ok = await askDialog({ title: `Somar ${f} para quem ainda não fez?`, text: `${who.length} ${who.length === 1 ? 'personagem' : 'personagens'} ainda não ${who.length === 1 ? 'fez' : 'fizeram'} ${tname(t)}. Cada um recebe +${S.rewards[f]} ${lbl} em Materiais.`, ok: `Somar ${f}` });
@@ -658,7 +673,7 @@
     const head = tasks.map(t => {
       const n = all.filter(c => isDone(sc, t.id, c.id)).length, tot = all.length;
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
-      return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cr"><span class="cnt ${cls}">${n}/${tot}</span>${floorChip(t)}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
+      return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cnt ${cls}">${n}/${tot}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
 </th>`;
     }).join('');
     const rcell = (t, c, ru, d) => {
@@ -1348,13 +1363,12 @@
     if (T.closest('#colsBtn')) { colsOpen = !colsOpen; renderCols(); return; }
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
-    const flc = T.closest('[data-flc]'), rc = T.closest('[data-rc]');
-    if (flc) { const tid = flc.dataset.flc; S.floorBy[tid] = curFloor(tid) === '2F' ? '3F' : '2F'; save(); renderTable(); return; }
+    const rc = T.closest('[data-rc]');
     if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', rc.dataset.f || curFloor(rc.dataset.t)); return; }
     const cell = T.closest('.cell');
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
     const th = T.closest('th.task');
-    if (th) { hideTip(); toggleColumn(th.dataset.task, scOf(th)); return; }
+    if (th) { hideTip(); if (S.missionRewards[th.dataset.task]) { const r = th.getBoundingClientRect(); openColPop(th, r.left, r.bottom + 4); } else toggleColumn(th.dataset.task, scOf(th)); return; }
     const solo = T.closest('[data-solo]');
     if (solo) { const sc = scOf(solo); for (const t of liveTasks(sc)) { if (t.id !== solo.dataset.solo) S.hidden[t.id] = true; else delete S.hidden[t.id]; } save(); renderTable(); return; }
     if (T.closest('[data-showall]')) { for (const t of S.tasks[scOf(T)]) delete S.hidden[t.id]; save(); renderTable(); return; }
@@ -1511,7 +1525,6 @@
   function toggleColumn(tid, sc = scope) {
     const all = activeChars(), allDone = all.every(c => isDone(sc, tid, c.id)), name = S.tasks[sc].find(t => t.id === tid)?.name || '';
     const per = sc === 'weekly' ? 'semanal' : 'diária';
-    if (S.missionRewards[tid] && !allDone) return bulkReward(sc, tid);   // colunas com recompensa: preenche com o andar padrão
     askDialog({ title: allDone ? `Desmarcar «${name}»?` : `Marcar «${name}»?`, text: allDone ? `Isso desmarca a missão ${per} «${name}» de todos os personagens.\n\nVocê poderá desfazer logo em seguida.` : `Isso marca a missão ${per} «${name}» como concluída para todos os personagens.\n\nVocê poderá desfazer logo em seguida.`, ok: allDone ? 'Desmarcar todos' : 'Marcar todos', danger: allDone })
       .then(ok => { if (ok) withUndo(`${name}: ${allDone ? 'coluna desmarcada' : 'todos marcados'}`, () => all.forEach(c => setDone(sc, tid, c.id, !allDone)), sc); });
   }

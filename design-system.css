@@ -317,12 +317,8 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 .rcell.nofl::before { content: "✓"; color: var(--muted); font-weight: 800; font-size: 12px; }
 @media (pointer: coarse) { .rf { opacity: .55; min-width: 36px; min-height: 34px; } td.s1 .rf, td.s2 .rf { opacity: .45; } .rf.on { opacity: 1; } }
 
-/* cabeçalho das missões do Vazio: igual às outras colunas + chip do andar padrão; clique no nome preenche/desmarca a coluna */
-.th-in .cr { display: inline-flex; align-items: center; gap: var(--s-1); }
-.fchip { padding: 0 6px; height: 18px; border: 0; border-radius: 999px; background: color-mix(in srgb, currentColor 16%, transparent); font: 800 11px/18px inherit; cursor: pointer; }
-.fchip.f2 { color: #6cb6ff; } .fchip.f3 { color: #ffd166; }
-.fchip:hover { background: color-mix(in srgb, currentColor 30%, transparent); }
-.fchip:focus-visible { box-shadow: var(--ring); outline: 0; }
+/* clique no nome da coluna V abre o menu de ação em massa */
+#rwpop .rwh { padding: var(--s-2) var(--s-3) var(--s-1); font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 /* menu de contexto */
 #rwpop { position: fixed; z-index: 70; min-width: 180px; padding: var(--s-1); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); display: grid; gap: 2px; }
 #rwpop button { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--h-sm); padding: 0 var(--s-3); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 700 var(--fs-sm)/1 inherit; text-align: left; cursor: pointer; }
