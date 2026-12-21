@@ -299,3 +299,21 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .fsel { align-items: center; }
 .fsel .fsl { padding: 0 var(--s-2) 0 var(--s-3); font-size: var(--fs-xs); font-weight: 800; color: var(--muted); }
 .head.dualmode .fsel { display: inline-flex; }
+
+/* missões repetíveis: contador ×N e botões +/− aparecem ao passar o mouse na célula marcada */
+td.rpt { position: relative; }
+.rpn { position: absolute; top: 50%; right: var(--s-2); transform: translateY(-50%); font-size: 11px; font-weight: 800; padding: 0 var(--s-1); border-radius: 999px; background: var(--ok-bg); color: var(--ok); line-height: 16px; }
+.rep { position: absolute; top: 50%; left: var(--s-1); transform: translateY(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity var(--ease); }
+td.rpt:hover .rep, .rep:focus-within { opacity: 1; }
+.rpb { width: 20px; height: 20px; padding: 0; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 800 13px/1 inherit; cursor: pointer; display: grid; place-items: center; }
+.rpb:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@media (pointer: coarse) { .rep { opacity: 1; } .rpb { width: 28px; height: 28px; } }
+
+/* missões repetíveis: contador ×N e botões +/− aparecem ao passar o mouse na célula marcada */
+td.rpt { position: relative; }
+.rpn { position: absolute; top: 50%; right: var(--s-2); transform: translateY(-50%); font-size: 11px; font-weight: 800; padding: 0 var(--s-1); border-radius: 999px; background: var(--ok-bg); color: var(--ok); line-height: 16px; }
+.rep { position: absolute; top: 50%; left: var(--s-1); transform: translateY(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity var(--ease); }
+td.rpt:hover .rep, .rep:focus-within { opacity: 1; }
+.rpb { width: 20px; height: 20px; padding: 0; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 800 13px/1 inherit; cursor: pointer; display: grid; place-items: center; }
+.rpb:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@media (pointer: coarse) { .rep { opacity: 1; } .rpb { width: 28px; height: 28px; } }

@@ -313,17 +313,34 @@
     if (v !== had) missionReward(sc, tid, cid, v);
   }
   // concluir uma missão do Vazio entrega os fragmentos em Materiais; desmarcar devolve (uma vez por período)
+  const rewardRuns = (sc, tid, cid) => S.mlog.filter(e => e.ref === `${sc}:${tid}:${cid}` && e.per === S.done[sc].key);
+  function grantRun(sc, tid, cid) {
+    const k = S.missionRewards[tid], f = S.floor, [aw, al] = splitFrag(S.rewards[f]), [w, l] = splitFrag((S.items[cid] || {})[k]);
+    (S.items[cid] = S.items[cid] || {})[k] = fragStr(w + aw, l + al);
+    S.mlog.unshift({ ts: Math.max(Date.now(), (S.mlog[0]?.ts || 0) + 1), id: cid, f, k, add: S.rewards[f], ref: `${sc}:${tid}:${cid}`, per: S.done[sc].key }); S.mlog.length = Math.min(S.mlog.length, MLOG_MAX);
+    return ITEM_COLS.find(c => c.k === k).short;
+  }
   function missionReward(sc, tid, cid, on) {
-    const cfg = S.missionRewards[tid]; if (!cfg || !BYID[cid]) return;
-    const k = cfg, f = S.floor, ref = `${sc}:${tid}:${cid}`, per = S.done[sc].key, lbl = ITEM_COLS.find(c => c.k === k).short;
-    const hit = S.mlog.find(e => e.ref === ref && e.per === per);
+    const k = S.missionRewards[tid]; if (!k || !BYID[cid]) return;
+    const runs = rewardRuns(sc, tid, cid), lbl = ITEM_COLS.find(c => c.k === k).short;
     if (on) {
-      if (hit) return;   // já recebeu neste período (ex.: desmarcou tudo e marcou de novo)
-      const [aw, al] = splitFrag(S.rewards[f]), [w, l] = splitFrag((S.items[cid] || {})[k]);
-      (S.items[cid] = S.items[cid] || {})[k] = fragStr(w + aw, l + al);
-      S.mlog.unshift({ ts: Math.max(Date.now(), (S.mlog[0]?.ts || 0) + 1), id: cid, f, k, add: S.rewards[f], ref, per }); S.mlog.length = Math.min(S.mlog.length, MLOG_MAX);
-      toast(`${BYID[cid].name}: +${S.rewards[f]} ${lbl} em Materiais (${f})`);
-    } else if (hit && undoReward(hit.ts)) toast(`${BYID[cid].name}: recompensa de ${lbl} devolvida`);
+      if (runs.length) return;   // já recebeu neste período (ex.: desmarcou tudo e marcou de novo)
+      grantRun(sc, tid, cid);
+      toast(`${BYID[cid].name}: +${S.rewards[S.floor]} ${lbl} em Materiais (${S.floor})`);
+    } else if (runs.length) {      // desmarcar devolve todas as repetições deste período
+      let n = 0; for (const r of runs) if (undoReward(r.ts)) n++;
+      if (n) toast(`${BYID[cid].name}: ${n > 1 ? n + ' recompensas devolvidas' : 'recompensa devolvida'} (${lbl})`);
+    }
+  }
+  // missão repetível: + registra mais uma vez (com o andar escolhido), − devolve a última
+  function repeatRun(sc, tid, cid, delta) {
+    if (!S.missionRewards[tid] || !isDone(sc, tid, cid)) return;
+    const snap = JSON.stringify([S.items, S.mlog]), lbl = ITEM_COLS.find(c => c.k === S.missionRewards[tid]).short;
+    if (delta > 0) grantRun(sc, tid, cid);
+    else { const r = rewardRuns(sc, tid, cid); if (r.length < 2 || !undoReward(r[0].ts)) return; }
+    save(); renderTable();
+    const n = rewardRuns(sc, tid, cid).length;
+    toast(`${BYID[cid].name}: ${n}× em ${tname(S.tasks[sc].find(t => t.id === tid))} · ${delta > 0 ? '+' + S.rewards[S.floor] : 'última devolvida'} ${lbl}`, () => { [S.items, S.mlog] = JSON.parse(snap); save(); renderTable(); });
   }
   const portrait = id => (window.PORTRAITS || {})[id];
   function avatar(c, cls = '') {
@@ -627,11 +644,13 @@
       return `<th class="task" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span><span class="cnt ${cls}">${n}/${tot}</span></div>
       <button class="hidecol" data-hide="${esc(t.id)}" aria-label="Ocultar coluna ${esc(tname(t))}" title="Ocultar esta coluna">${EYE_OFF}</button></th>`;
     }).join('');
+    const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) runs[e.ref] = (runs[e.ref] || 0) + 1;
     const body = all.map(c => {
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
-        const d = isDone(sc, t.id, c.id);
-        return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
+        const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id], n = rw && d ? runs[`${sc}:${t.id}:${c.id}`] || 1 : 0;
+        const extra = rw && d ? `<span class="rep">${n > 1 ? `<button type="button" class="rpb" data-rep="-" data-t="${esc(t.id)}" data-c="${c.id}" title="Devolver a última repetição" aria-label="Remover uma repetição de ${esc(c.name)}">−</button>` : ''}<button type="button" class="rpb" data-rep="+" data-t="${esc(t.id)}" data-c="${c.id}" title="Repetiu a missão: somar mais ${S.rewards[S.floor]} (${S.floor})" aria-label="Registrar mais uma vez ${esc(tname(t))} de ${esc(c.name)}">+</button></span>${n > 1 ? `<b class="rpn" title="${n} vezes neste período">${n}×</b>` : ''}` : '';
+        return `<td class="${rw && d ? 'rpt' : ''}"><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button>${extra}</td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
         ${avatar(c)}<button class="nm" data-row="${c.id}" title="Marcar/desmarcar todas as missões de ${esc(c.name)}">${esc(c.name)}</button></div></td>${cells}</tr>`;
@@ -1306,6 +1325,8 @@
     if (fl2) { S.floor = fl2.dataset.floor; save(); for (const b of document.querySelectorAll('[data-floor]')) b.setAttribute('aria-pressed', String(b.dataset.floor === S.floor)); toast(`Andar ${S.floor}: as próximas marcações de V rot. e V4 entregam +${S.rewards[S.floor]}`); return; }
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
+    const rep = T.closest('[data-rep]');
+    if (rep) { const sc = scOf(rep); repeatRun(sc, rep.dataset.t, rep.dataset.c, rep.dataset.rep === '+' ? 1 : -1); return; }
     const cell = T.closest('.cell');
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
     const hide = T.closest('[data-hide]');
