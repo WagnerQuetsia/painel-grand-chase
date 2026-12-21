@@ -348,3 +348,22 @@ td.s2 .rbt button.on:hover, td.s1 .rbt button.on:hover { filter: brightness(1.15
 .rbt .rbu:disabled { visibility: hidden; }
 .rbt { gap: 3px; }
 .rbt button { min-width: 38px; }
+
+/* 2F / 3F / ↶ só aparecem ao passar o mouse (ou com foco); células marcadas mostram sempre */
+td.rwc { position: relative; }
+td.rwc.s0 .rbt { opacity: 0; transition: opacity var(--ease); }
+td.rwc.s0:hover .rbt, td.rwc.s0 .rbt:focus-within { opacity: 1; }
+td.rwc.s0::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--line); transition: opacity var(--ease); }
+td.rwc.s0:hover::after, td.rwc.s0:focus-within::after { opacity: 0; }
+@media (pointer: coarse) { td.rwc.s0 .rbt { opacity: 1; } td.rwc.s0::after { display: none; } }
+
+/* 2F / 3F / ↶: só texto, sem caixa, compactos */
+.rbt { gap: var(--s-2); }
+.rbt button, .rbt button:hover, .rbt button:active { min-width: 0; height: auto; padding: 2px 3px; border: 0; background: none; box-shadow: none; border-radius: var(--r-sm); font: 800 12px/1.2 inherit; color: var(--muted); }
+.rbt button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.rbt button:focus-visible { box-shadow: var(--ring); }
+td.s1 .rbt button.on { background: none; border: 0; color: var(--warn); }
+td.s2 .rbt button.on { background: none; border: 0; color: var(--ok); text-shadow: 0 0 8px color-mix(in srgb, var(--ok) 55%, transparent); }
+.rbt .rbu { min-width: 0; padding: 2px 3px; font-size: 13px; }
+.rbt .rbu:hover { color: var(--bad); text-decoration: none; }
+@media (pointer: coarse) { .rbt button { padding: 8px 6px; min-height: 36px; } }

@@ -333,7 +333,9 @@
       const r = rewardRuns(sc, tid, cid);
       if (r.length) { if (!undoReward(r[0].ts)) return toast('Não deu para devolver: os fragmentos já foram usados ou editados.'); msg = `${name}: ${r[0].f} devolvido`; if (r.length === 1) setDone(sc, tid, cid, false); }
       else { setDone(sc, tid, cid, false); msg = `${name}: desmarcado`; }
-    } else { setDone(sc, tid, cid, true); grantRun(sc, tid, cid, f); const n = rewardRuns(sc, tid, cid).length; msg = `${name}: ${f} · +${S.rewards[f]} ${lbl} em Materiais${n > 1 ? ' · ' + n + '×' : ''}`; }
+    } else {
+      if (!done) for (const r of rewardRuns(sc, tid, cid)) { delete r.ref; delete r.per; }   // marcações limpas antes: os itens antigos ficam só no histórico
+      setDone(sc, tid, cid, true); grantRun(sc, tid, cid, f); const n = rewardRuns(sc, tid, cid).length; msg = `${name}: ${f} · +${S.rewards[f]} ${lbl} em Materiais${n > 1 ? ' · ' + n + '×' : ''}`; }
     save(); renderTable();
     toast(msg, () => { S.done[sc].map = JSON.parse(snap[0]); [S.items, S.mlog] = JSON.parse(snap[1]); save(); renderTable(); });
   }
@@ -629,7 +631,7 @@
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
         const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id];
-        if (rw) { const ru = runs[`${sc}:${t.id}:${c.id}`] || [], st = ru.length >= 2 ? 2 : (ru.length === 1 || d) ? 1 : 0; return `<td class="rwc s${st}">${rbtn(t, c, ru, d)}</td>`; }
+        if (rw) { const ru = d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [], st = ru.length >= 2 ? 2 : (ru.length === 1 || d) ? 1 : 0; return `<td class="rwc s${st}">${rbtn(t, c, ru, d)}</td>`; }
         return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
@@ -689,7 +691,7 @@
 
 
   const NAMEW = 132, COLW = 112, PANEMIN = 412;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
-  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52, S.missionRewards[t.id] ? 140 : 0);   // missão com recompensa: botões 2F / 3F / ↶ com contagem
+  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // missão com recompensa: botões 2F / 3F / ↶ com contagem
   const colW0 = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
