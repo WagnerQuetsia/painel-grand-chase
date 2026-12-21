@@ -272,3 +272,16 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
   .idual .tbody { grid-template-rows: none; grid-auto-rows: 36px; }
   .idual .itcard .ttab { min-width: 340px; }
 }
+@media (max-width: 760px) {
+  .irules > div { position: fixed; left: var(--s-4); right: var(--s-4); top: 30vh; max-width: none; width: auto; max-height: 60vh; overflow: auto; }
+  .ifb .rwd { min-width: 0; max-width: 100%; }
+  .rwl { flex: 1 1 100%; } .rwl select { flex: 1; max-width: none; }
+  .irules label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+}
+@media (max-width: 760px) {
+  .ifb { flex-wrap: wrap; gap: var(--s-2); }
+  .ifb .rwd { flex: 1 1 100%; margin-left: 0; }
+  .rwg { padding-left: 0; } .rwg + .rwg { margin-left: 0; border-left: 0; }
+  .idual .itcard { flex: none; height: auto; min-height: 0; }
+  .idual .ttab { height: auto; }
+}
