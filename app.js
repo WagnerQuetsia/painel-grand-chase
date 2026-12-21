@@ -56,6 +56,8 @@
     itemHide: {},                        // personagens ocultos na lista de Materiais
     items: {},                           // fragmentos: { [charId]: { arm: '5,86', acc: '' } }
     itemCfg: { arm: { per: 2, need: 40 }, acc: { per: 2, need: 40 } },
+    rewards: { '2F': '2,4', '3F': '2,6' },   // recompensa por clique (prontos,soltos), somada em Unificado e Apocalipse
+    mlog: [],                            // histórico: [{ ts, id, f, add }], mais recente primeiro
   });
 
   // ---------- Utilitários ----------
@@ -136,6 +138,7 @@
 
   // ---------- Estado / persistência ----------
   const KEY = 'gcpanel.v1';
+  const MLOG_MAX = 300;
   const cleanFrag = t => { t = String(t == null ? '' : t).replace(/\./g, ',').replace(/[^\d,]/g, ''); const i = t.indexOf(','); if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/,/g, ''); return t.slice(0, 12); };
   let S = load();
   let scope = 'weekly';
@@ -221,6 +224,8 @@
       // migração v1→v2: lista semanal ainda com os nomes em inglês de fábrica → nomes em português (mantém w3/w4)
       if (sc === 'weekly' && (+s.v || 1) < 2 && d.tasks.weekly.map(t => t.name).join('|') === "Void Invasion|Void Apocalypse|Abyssal Path|Wizard's Lab")
         d.tasks.weekly = DEFAULTS().tasks.weekly;
+      if (s.rewards && typeof s.rewards === 'object') for (const f of ['2F', '3F']) { const t = cleanFrag(s.rewards[f]); if (t) d.rewards[f] = t; }
+      if (Array.isArray(s.mlog)) d.mlog = s.mlog.filter(e => e && d.chars[e.id] && (e.f === '2F' || e.f === '3F') && Number.isFinite(+e.ts)).slice(0, MLOG_MAX).map(e => ({ ts: +e.ts, id: e.id, f: e.f, add: cleanFrag(e.add) || '0,0' }));
       if (s.items && typeof s.items === 'object') for (const id in d.chars) if (s.items[id]) for (const k of ['arm', 'acc']) { const t = cleanFrag(s.items[id][k]); if (t) (d.items[id] = d.items[id] || {})[k] = t; }
       if (s.itemHide && typeof s.itemHide === 'object') for (const id in d.chars) if (s.itemHide[id]) d.itemHide[id] = true;
       if (s.itemCfg) for (const k of ['arm', 'acc']) if (s.itemCfg[k]) { d.itemCfg[k].per = clamp(Math.round(+s.itemCfg[k].per) || 2, 1, 999); d.itemCfg[k].need = clamp(Math.round(+s.itemCfg[k].need) || 40, 1, 9999); }
@@ -340,7 +345,7 @@
     });
   }
   // filtros inteligentes (só em memória): escopo do item, filtro e ordenação
-  const IV = { sc: 'all', f: 'all', sort: 'ordem', menu: false };
+  const IV = { sc: 'all', f: 'all', sort: 'ordem', menu: false, target: '' };
   const IFILT = [
     { id: 'all', label: 'Todos', tip: 'Todos os personagens' },
     { id: 'forge', label: 'Pode forjar', tip: 'Tem fragmentos para ao menos 1 peça completa' },
@@ -382,10 +387,11 @@
     return `<div class="trow${(S.items[id] && Object.keys(S.items[id]).length) ? ' has' : ''}"><span class="ich">${avatar(c)}<b>${esc(c.name)}</b></span>${ITEM_COLS.map(col => {
       const t = (S.items[id] || {})[col.k] || '', cfg = S.itemCfg[col.k], r = fragCalc(t, cfg);
       return `<div class="icell"><input class="fin" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0" data-ch="${id}" data-k="${col.k}" value="${esc(t)}" aria-label="${col.label} de ${esc(c.name)}"><span class="ipg${r.full > 0 ? ' can' : ''}" id="fr-${id}-${col.k}" title="${esc(fragTitle(r, cfg))}">${cellRes(r, cfg)}</span><button type="button" class="ifg" id="fb-${id}-${col.k}" data-forge="${id}.${col.k}" ${r.full > 0 ? '' : 'disabled'} title="${r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar'}" aria-label="Forjar ${col.label}">${HAMMER}</button></div>`;
-    }).join('')}</div>`;
+    }).join('')}<div class="irw" role="group" aria-label="Inserir recompensa em ${esc(c.name)}">${['2F', '3F'].map(f => `<button type="button" class="rwb" data-rwrow="${id}:${f}" title="${f}: +${S.rewards[f]} em ${esc(c.name)} (Unificado e Apocalipse)" aria-label="Inserir ${f} em ${esc(c.name)}">${f}</button>`).join('')}</div></div>`;
   }
   function renderItems() {
     const ic = window.ITEMICONS || {}, ids = iVisible(), shown = ids.length;
+    const tgt = (IV.target && BYID[IV.target] && (ids.includes(IV.target) || !ids.length)) ? IV.target : (ids[0] || S.order[0] || '');
     $('#view').innerHTML = `
       <div class="head ihead"><div><h1>Materiais</h1><p>Digite <b>prontos,soltos</b> (ex.: <b>5,86</b>) · resultado = total/peça (40/40 = 1 inteira) · Enter/↑↓ desce de personagem</p></div>
       </div>
@@ -393,13 +399,77 @@
       <div class="ifb">
         <div class="colswrap"><button class="btn small" id="ipmBtn" data-ipm aria-haspopup="true" aria-expanded="${IV.menu}">Personagens <b>${shown}/${S.order.length}</b></button>
           <div class="colsmenu ipmenu${IV.menu ? ' open' : ''}" id="ipm" role="group" aria-label="Personagens na lista"><div class="mh">Personagens na lista <span class="ipact"><button data-ipall="1">Todos</button><button data-ipall="0">Nenhum</button></span></div><div class="ipgrid">${S.order.map(id => `<label class="ipk"><input type="checkbox" data-ipc="${id}" ${S.itemHide[id] ? '' : 'checked'}>${avatar(BYID[id])}<span>${esc(BYID[id].name)}</span></label>`).join('')}</div></div></div>
-        <details class="irules"><summary>Regras</summary><div>${ITEM_COLS.map(c => { const cfg = S.itemCfg[c.k]; return `<label>${c.short}: peça = <input class="icfg" data-cfg="${c.k}.need" value="${cfg.need}" inputmode="numeric"> · <input class="icfg" data-cfg="${c.k}.per" value="${cfg.per}" inputmode="numeric"> soltos = 1</label>`; }).join('')}</div></details>
+        <details class="irules"><summary>Regras</summary><div>${ITEM_COLS.map(c => { const cfg = S.itemCfg[c.k]; return `<label>${c.short}: peça = <input class="icfg" data-cfg="${c.k}.need" value="${cfg.need}" inputmode="numeric"> · <input class="icfg" data-cfg="${c.k}.per" value="${cfg.per}" inputmode="numeric"> soltos = 1</label>`; }).join('')}<label>Recompensa por clique (prontos,soltos): ${['2F', '3F'].map(f => `${f} <input class="icfg" data-rwcfg="${f}" value="${esc(S.rewards[f])}" inputmode="decimal" aria-label="Recompensa ${f}">`).join(' · ')}</label></div></details>
+        <div class="rwd" role="group" aria-label="Inserir recompensa da missão">
+          <label class="rwl">Inserir em <select id="rwTarget" aria-label="Personagem que recebe a recompensa">${(ids.length ? ids : S.order).map(id => `<option value="${id}"${id === tgt ? ' selected' : ''}>${esc(BYID[id].name)}</option>`).join('')}</select></label>
+          ${['2F', '3F'].map(f => `<button class="btn small primary" data-rw="${f}" title="${f}: +${S.rewards[f]} no Unificado e +${S.rewards[f]} no Apocalipse">${f}</button>`).join('')}
+          <button class="btn small" data-rwhist title="Ver onde cada recompensa foi inserida">Histórico <b>${S.mlog.length}</b></button>
+        </div>
       </div>
-      <div class="card fill itcard"><div class="ttab" id="igrid"><div class="trow thd"><span>Personagem</span>${ITEM_COLS.map(c => `<div class="ihc"><img src="${ic[c.k] || ''}" alt=""><span>${c.short}</span></div>`).join('')}</div>${ids.length ? `<div class="tbody" style="--ir:${ids.length}">${ids.map(itemRowHTML).join('')}</div>` : '<p class="iempty">Nenhum personagem neste filtro.</p>'}</div></div>
+      <div class="card fill itcard"><div class="ttab" id="igrid"><div class="trow thd"><span>Personagem</span>${ITEM_COLS.map(c => `<div class="ihc"><img src="${ic[c.k] || ''}" alt=""><span>${c.short}</span></div>`).join('')}<div class="ihc irwh"><span>Recompensa</span></div></div>${ids.length ? `<div class="tbody" style="--ir:${ids.length}">${ids.map(itemRowHTML).join('')}</div>` : '<p class="iempty">Nenhum personagem neste filtro.</p>'}</div></div>
       <div class="itoast" id="itoast" hidden></div>`;
     updItemsTot();
   }
   addEventListener('resize', () => { if (route === 'itens') renderItems(); });
+  // recompensas das missões (2F / 3F): somam "prontos,soltos" nos dois fragmentos do personagem e ficam no histórico
+  const splitFrag = t => { const [a, b] = String(t || '').split(','); return [+a || 0, +b || 0]; };
+  const fragStr = (w, l) => (w || l) ? `${w},${l}` : '';
+  let lastAdd = 0;
+  function addReward(id, f) {
+    if (!BYID[id]) return;
+    const [aw, al] = splitFrag(S.rewards[f]);
+    for (const col of ITEM_COLS) { const [w, l] = splitFrag((S.items[id] || {})[col.k]); (S.items[id] = S.items[id] || {})[col.k] = fragStr(w + aw, l + al); }
+    const ts = Date.now(); S.mlog.unshift({ ts, id, f, add: S.rewards[f] }); S.mlog.length = Math.min(S.mlog.length, MLOG_MAX);
+    lastAdd = ts; IV.target = id; save(); renderItems();
+    rewardToast(`<b>${f}</b> inserido em <b>${esc(BYID[id].name)}</b> · +${esc(S.rewards[f])} em Unificado e Apocalipse <button type="button" data-undoadd="${ts}">Desfazer</button>`);
+  }
+  function rewardToast(html) {
+    const tt = $('#itoast'); if (!tt) return;
+    tt.hidden = false; tt.innerHTML = html;
+    clearTimeout(iToastT); iToastT = setTimeout(() => { const x = $('#itoast'); if (x) x.hidden = true; }, 9000);
+  }
+  // desfaz uma entrada do histórico: só se ainda houver esse saldo (por exemplo, não foi gasto numa forja)
+  function undoReward(ts) {
+    const i = S.mlog.findIndex(e => e.ts === ts); if (i < 0) return false;
+    const e = S.mlog[i], [aw, al] = splitFrag(e.add), next = {};
+    for (const col of ITEM_COLS) { const [w, l] = splitFrag((S.items[e.id] || {})[col.k]); if (w < aw || l < al) { rewardToast('Não dá para desfazer: os fragmentos deste personagem já foram usados ou editados.'); return false; } next[col.k] = fragStr(w - aw, l - al); }
+    for (const col of ITEM_COLS) { if (next[col.k]) (S.items[e.id] = S.items[e.id] || {})[col.k] = next[col.k]; else if (S.items[e.id]) delete S.items[e.id][col.k]; }
+    S.mlog.splice(i, 1); save(); return true;
+  }
+  function histHTML() {
+    if (!S.mlog.length) return '<p class="note">Nenhuma recompensa inserida ainda. Use os botões 2F e 3F.</p>';
+    const fmt = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const by = {}; for (const e of S.mlog) { const [w, l] = splitFrag(e.add); const b = by[e.id] = by[e.id] || { n: 0, w: 0, l: 0 }; b.n++; b.w += w; b.l += l; }
+    return `<div class="hsum">${Object.keys(by).map(id => `<span class="hchip">${esc(BYID[id].name)} <b>${by[id].n}×</b></span>`).join('')}</div>
+      <table class="htab"><thead><tr><th>Quando</th><th>Personagem</th><th>Recompensa</th><th></th></tr></thead><tbody>${S.mlog.map(e => `<tr><td>${fmt(e.ts)}</td><td><span class="ich">${avatar(BYID[e.id])}<b>${esc(BYID[e.id].name)}</b></span></td><td><b>${e.f}</b> <span class="hadd">+${esc(e.add)}</span></td><td><button class="btn small ghost" data-hundo="${e.ts}" title="Remove esta entrada e subtrai a recompensa">Desfazer</button></td></tr>`).join('')}</tbody></table>`;
+  }
+  function openHist() {
+    let d = $('#hdlg');
+    if (!d) { d = document.createElement('div'); d.className = 'modal-bg'; d.id = 'hdlg'; d.innerHTML = '<div class="cmodal omodal hmodal" role="dialog" aria-modal="true" aria-labelledby="htitle"><div class="ohd"><h3 class="otitle" id="htitle">Histórico de recompensas</h3><span class="sp" style="flex:1"></span><button class="btn small ghost" id="hClear">Limpar histórico</button><button class="xbtn" id="hClose" aria-label="Fechar histórico" title="Fechar (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="obody" id="hBody"></div></div>'; document.body.appendChild(d); }
+    $('#hBody').innerHTML = histHTML(); d.classList.add('open'); $('#hClose').focus();
+  }
+  const closeHist = () => { $('#hdlg')?.classList.remove('open'); if (route === 'itens') renderItems(); };
+  document.addEventListener('click', async e => {
+    const h = e.target.closest && e.target.closest('#hdlg');
+    if (h) {
+      if (e.target.closest('#hClose') || e.target === h) closeHist();
+      else if (e.target.closest('#hClear')) { if (await askDialog({ title: 'Limpar o histórico?', text: 'Só o histórico é apagado; os fragmentos dos personagens não mudam.', ok: 'Limpar histórico', danger: true })) { S.mlog = []; save(); $('#hBody').innerHTML = histHTML(); } }
+      else { const u = e.target.closest('[data-hundo]'); if (u && undoReward(+u.dataset.hundo)) { $('#hBody').innerHTML = histHTML(); } else if (u) { const m = document.createElement('p'); m.className = 'note hwarn'; m.textContent = 'Não dá para desfazer: os fragmentos deste personagem já foram usados ou editados.'; $('#hBody').prepend(m); setTimeout(() => m.remove(), 4000); } }
+      return;
+    }
+    if (route !== 'itens') return;
+    const rw = e.target.closest('[data-rw]'), rr = e.target.closest('[data-rwrow]'), hs = e.target.closest('[data-rwhist]'), ua = e.target.closest('[data-undoadd]');
+    if (rw) addReward($('#rwTarget')?.value, rw.dataset.rw);
+    else if (rr) { const [id, f] = rr.dataset.rwrow.split(':'); addReward(id, f); }
+    else if (hs) openHist();
+    else if (ua) { if (undoReward(+ua.dataset.undoadd)) { renderItems(); const tt = $('#itoast'); if (tt) tt.hidden = true; } }
+  });
+  document.addEventListener('change', e => {
+    if (route !== 'itens') return;
+    if (e.target.id === 'rwTarget') IV.target = e.target.value;
+    const c = e.target.closest && e.target.closest('[data-rwcfg]');
+    if (c) { const v = cleanFrag(c.value); if (v) { S.rewards[c.dataset.rwcfg] = v; save(); } renderItems(); }
+  });
   // forjar: consome uma peça completa (need), primeiro dos prontos e depois dos soltos
   let lastForge = null, iToastT = 0;
   function forge(id, k) {
@@ -1262,6 +1332,7 @@
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.ccard')) { e.preventDefault(); openChar(e.target.dataset.open); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('th.task')) { e.preventDefault(); toggleColumn(e.target.dataset.task, scOf(e.target)); }
+    if (e.key === 'Escape' && $('#hdlg')?.classList.contains('open')) { closeHist(); return; }
     if (e.key === 'Escape' && $('#odlg')?.classList.contains('open')) { closeOrder(); return; }
     if (e.key === 'Escape') {
       if ($('#cdlg').classList.contains('open')) { const cm = $('#cmenu'), am = $('#attrMenu'), pm = $('#partMenu'); if (cm && !cm.hidden) { setSwitch(false); $('#cswitch').focus(); } else if (pm && !pm.hidden) { setPartMenu(false); $('#partBtn').focus(); } else if (am && !am.hidden) { setAttrMenu(false); $('#attrBtn').focus(); } else closeChar(); }

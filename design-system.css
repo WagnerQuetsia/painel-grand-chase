@@ -229,3 +229,29 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .dual .th.fx, .dual th.fx, .dual td.fx { display: table-cell; }
 .dual col.fx { display: table-column; }
 .dual .dtbl table { width: 100%; }
+
+/* ---------- Materiais: recompensas 2F / 3F e histórico ---------- */
+.ifb .rwd { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; flex-wrap: wrap; }
+.rwl { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+.rwl select { width: auto; min-height: var(--h-sm); max-width: 160px; }
+.rwd .btn[data-rw] { min-width: 48px; font-weight: 800; }
+.rwd .btn b { color: var(--accent); }
+.ttab { max-width: 860px; }
+.ttab .trow { grid-template-columns: minmax(104px, 1fr) minmax(166px, 1.5fr) minmax(166px, 1.5fr) 76px; }
+.irw { display: flex; gap: var(--s-1); justify-content: flex-end; min-width: 0; }
+.rwb { min-width: 30px; height: clamp(18px, 3.2vh, 24px); padding: 0 var(--s-1); border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 800 11px/1 inherit; cursor: pointer; transition: background var(--ease), color var(--ease), border-color var(--ease); }
+.rwb:hover { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.rwb:active { transform: translateY(1px); }
+.irwh { justify-content: flex-end; }
+.hmodal { width: min(640px, 100%); }
+.hmodal .obody { overflow: auto; padding: var(--s-3) var(--s-4) var(--s-4); }
+.hsum { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-3); }
+.hchip { padding: 2px var(--s-3); border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: var(--fs-xs); font-weight: 700; }
+.hchip b { color: var(--accent); }
+.htab { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.htab th { text-align: left; color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--line); background: none; position: static; height: auto; }
+.htab td { padding: var(--s-1) var(--s-2); border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.htab .ich { width: auto; }
+.hadd { color: var(--ok); font-weight: 800; }
+.hwarn { color: var(--warn); }
+@media (max-width: 760px) { .ifb .rwd { margin-left: 0; width: 100%; } .ttab .trow { grid-template-columns: minmax(90px, 1fr) minmax(150px, 1.4fr) minmax(150px, 1.4fr) 80px; } .rwb { height: 32px; min-width: 36px; } }
