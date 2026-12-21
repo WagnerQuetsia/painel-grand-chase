@@ -329,9 +329,11 @@
     const name = BYID[cid].name, lbl = rewardLabel(tid), done = isDone(sc, tid, cid);
     const snap = [JSON.stringify(S.done[sc].map), JSON.stringify([S.items, S.mlog])];
     let msg = '';
-    if (a === 'u') { const r = rewardRuns(sc, tid, cid); if (r.length && undoReward(r[0].ts)) msg = `${name}: última repetição (${r[0].f}) devolvida`; else return toast('Não deu para devolver: os fragmentos já foram usados ou editados.'); }
-    else if (!done) { setDone(sc, tid, cid, true); grantRun(sc, tid, cid, f); msg = `${name}: ${f} concluído · +${S.rewards[f]} ${lbl} em Materiais`; }
-    else { grantRun(sc, tid, cid, f); msg = `${name}: mais uma vez (${f}) · +${S.rewards[f]} ${lbl} · ${rewardRuns(sc, tid, cid).length}×`; }
+    if (a === 'u') {
+      const r = rewardRuns(sc, tid, cid);
+      if (r.length) { if (!undoReward(r[0].ts)) return toast('Não deu para devolver: os fragmentos já foram usados ou editados.'); msg = `${name}: ${r[0].f} devolvido`; if (r.length === 1) setDone(sc, tid, cid, false); }
+      else { setDone(sc, tid, cid, false); msg = `${name}: desmarcado`; }
+    } else { setDone(sc, tid, cid, true); grantRun(sc, tid, cid, f); const n = rewardRuns(sc, tid, cid).length; msg = `${name}: ${f} · +${S.rewards[f]} ${lbl} em Materiais${n > 1 ? ' · ' + n + '×' : ''}`; }
     save(); renderTable();
     toast(msg, () => { S.done[sc].map = JSON.parse(snap[0]); [S.items, S.mlog] = JSON.parse(snap[1]); save(); renderTable(); });
   }
@@ -618,15 +620,17 @@
       return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span><span class="cnt ${cls}">${n}/${tot}</span></div>
       <button class="hidecol" data-hide="${esc(t.id)}" aria-label="Ocultar coluna ${esc(tname(t))}" title="Ocultar esta coluna">${EYE_OFF}</button></th>`;
     }).join('');
-    const rbtn = (sc, t, c, ru) => `<span class="rbt" role="group" aria-label="Registrar ${esc(tname(t))} de ${esc(c.name)}">${['2F', '3F'].map(f => `<button type="button" data-rb="${f}" data-t="${esc(t.id)}" data-c="${c.id}" title="${f}: +${esc(S.rewards[f])} ${rewardLabel(t.id)}${ru.length ? ' (mais uma vez)' : ''}" aria-label="${f} — ${esc(c.name)}, ${esc(tname(t))}">${f}</button>`).join('')}${ru.length ? `<button type="button" data-rb="u" data-t="${esc(t.id)}" data-c="${c.id}" class="rbu" title="Devolver a última repetição" aria-label="Devolver a última repetição de ${esc(c.name)}">↶</button>` : ''}</span>`;
+    const rbtn = (t, c, ru, d) => {
+      const lbl = rewardLabel(t.id), cnt = f => ru.filter(e => e.f === f).length;
+      return `<span class="rbt" role="group" aria-label="${esc(tname(t))} de ${esc(c.name)}">${['2F', '3F'].map(f => { const n = cnt(f); return `<button type="button" class="${n ? 'on' : ''}" data-rb="${f}" data-t="${esc(t.id)}" data-c="${c.id}" title="${n ? n + (n === 1 ? ' vez ' : ' vezes ') + f + ' neste período. Clique para somar mais uma (+' : 'Registrar ' + f + ' (+'}${esc(S.rewards[f])} ${lbl})${n ? '' : ''}" aria-label="${f} — ${esc(c.name)}, ${esc(tname(t))}${n ? ', ' + n + ' vez(es)' : ''}">${n > 1 ? n + '× ' : ''}${f}</button>`; }).join('')}<button type="button" class="rbu" data-rb="u" data-t="${esc(t.id)}" data-c="${c.id}" ${ru.length || d ? '' : 'disabled tabindex="-1" aria-hidden="true"'} title="${ru.length ? 'Desfazer a última' : 'Desmarcar'}" aria-label="${ru.length ? 'Desfazer a última' : 'Desmarcar'} — ${esc(c.name)}, ${esc(tname(t))}">↶</button></span>`;
+    };
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
     const body = all.map(c => {
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
-        const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id], ru = rw && d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [];
-        const fl = f => { const n = ru.filter(e => e.f === f).length; return n ? `<span class="rpf">${n > 1 ? `<i>${n}×</i>` : ''}${f}</span>` : ''; };
-        const extra = ru.length ? `<span class="rpn" title="${['2F', '3F'].map(f => { const n = ru.filter(e => e.f === f).length; return n ? n + (n === 1 ? ' vez ' : ' vezes ') + f : ''; }).filter(Boolean).join(' · ')} neste período">${fl('2F')}${fl('3F')}</span>` : '';
-        return `<td class="${rw ? 'rwc' : ''}${ru.length ? ' rpt' : ''}"><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button>${rw ? rbtn(sc, t, c, ru) : ''}${extra}</td>`;
+        const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id];
+        if (rw) { const ru = runs[`${sc}:${t.id}:${c.id}`] || [], st = ru.length >= 2 ? 2 : (ru.length === 1 || d) ? 1 : 0; return `<td class="rwc s${st}">${rbtn(t, c, ru, d)}</td>`; }
+        return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
         ${avatar(c)}<button class="nm" data-row="${c.id}" title="Marcar/desmarcar todas as missões de ${esc(c.name)}">${esc(c.name)}</button></div></td>${cells}</tr>`;
@@ -685,7 +689,7 @@
 
 
   const NAMEW = 132, COLW = 112, PANEMIN = 412;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
-  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52, S.missionRewards[t.id] ? 156 : 0);   // missão com recompensa: sobra espaço para "3× 2F  2× 3F"
+  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52, S.missionRewards[t.id] ? 140 : 0);   // missão com recompensa: botões 2F / 3F / ↶ com contagem
   const colW0 = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------

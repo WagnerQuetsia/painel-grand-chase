@@ -301,21 +301,19 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .head.dualmode .fsel { display: inline-flex; }
 
 /* missões do Vazio: selo do andar/contagem na célula e menu para escolher 2F / 3F */
-td.rpt { position: relative; }
-.rpn { display: inline-flex; gap: var(--s-2); margin-left: var(--s-2); vertical-align: middle; font-size: 11px; font-weight: 800; color: var(--ok); white-space: nowrap; pointer-events: none; }
-.rpf { display: inline-flex; align-items: baseline; gap: 2px; padding: 1px var(--s-2); border-radius: 999px; background: var(--ok-bg); line-height: 16px; }
-.rpf i { font-style: normal; opacity: .85; }
-td.rpt { white-space: nowrap; }
-/* botões 2F / 3F dentro da célula (aparecem ao passar o mouse; sempre visíveis no toque) */
-td.rwc { position: relative; }
-.rbt { position: absolute; left: calc(var(--s-5) + 34px); top: 50%; transform: translateY(-50%); display: flex; gap: var(--s-1); opacity: 0; transition: opacity var(--ease); }
-td.rwc:hover .rbt, .rbt:focus-within { opacity: 1; }
-td.rwc:hover .rpn, td.rwc:focus-within .rpn { opacity: 0; }
-.rbt button { min-width: 36px; height: 24px; padding: 0 var(--s-2); border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 800 12px/1 inherit; cursor: pointer; transition: background var(--ease), color var(--ease), border-color var(--ease); }
-.rbt button:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* missões do Vazio: só 2F e 3F na célula. Cinza = nada, âmbar = 1 vez, verde = 2 ou mais (concluída) */
+.rbt { display: inline-flex; align-items: center; gap: var(--s-1); vertical-align: middle; }
+.rbt button { min-width: 40px; height: 26px; padding: 0 var(--s-2); border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 800 12px/1 inherit; cursor: pointer; white-space: nowrap; transition: background var(--ease), color var(--ease), border-color var(--ease), transform .08s; }
+.rbt button:hover { color: var(--text); border-color: var(--accent); }
+.rbt button:active { transform: scale(.94); }
 .rbt button:focus-visible { box-shadow: var(--ring); outline: 0; }
-.rbt .rbu { min-width: 28px; color: var(--muted); }
-@media (pointer: coarse) { .rbt { position: static; transform: none; opacity: 1; display: inline-flex; margin-left: var(--s-2); vertical-align: middle; } .rbt button { height: 32px; min-width: 40px; } td.rwc:hover .rpn { opacity: 1; } }
+td.s1 .rbt button.on { color: var(--warn); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+td.s2 .rbt button.on { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); text-shadow: 0 0 8px color-mix(in srgb, var(--ok) 50%, transparent); }
+td.s2 .rbt button.on:hover, td.s1 .rbt button.on:hover { filter: brightness(1.15); }
+.rbt .rbu { min-width: 28px; padding: 0; border-color: transparent; background: none; }
+.rbt .rbu:hover { color: var(--bad); border-color: var(--bad); }
+@media (pointer: coarse) { .rbt button { height: 34px; min-width: 44px; } }
 
 /* conta: entrar com senha */
 .amodes { display: flex; gap: var(--s-1); padding: var(--s-1); margin: var(--s-3) 0 var(--s-2); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); }
@@ -330,10 +328,6 @@ td.rwc:hover .rpn, td.rwc:focus-within .rpn { opacity: 0; }
 .aname .arow input { flex: 1; min-width: 0; }
 .acct .at { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* colunas com recompensa: ✓/✗ alinhados à esquerda para o resumo (3× 2F  2× 3F) caber ao lado */
-td.rwc { text-align: left; padding-left: var(--s-5); }
-thead th.rwc { text-align: left; padding-left: var(--s-5); }
-th.rwc .th-in { align-items: flex-start; }
 
 /* avisos (toast): ficam na lateral esquerda, sobre o espaço livre do menu, e nunca cobrem as tabelas */
 @media (min-width: 761px) {
@@ -349,3 +343,8 @@ th.rwc .th-in { align-items: flex-start; }
 @media (max-width: 760px) {
   #toast, .itoast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }
 }
+
+/* o botão ↶ reserva o espaço mesmo escondido: os botões 2F/3F não andam ao marcar */
+.rbt .rbu:disabled { visibility: hidden; }
+.rbt { gap: 3px; }
+.rbt button { min-width: 38px; }
