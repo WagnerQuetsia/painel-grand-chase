@@ -572,7 +572,7 @@
       $('.dual').classList.toggle('one', shown.length === 1);
       $('.dual').innerHTML = shown.map(sc => {
         const P = tblParts(sc), hid = P.allTasks.length - P.tasks.length;
-        return `<div class="card fill snug dp" data-sc="${sc}"><div class="dhd"><b>${sc === 'weekly' ? 'Semanais' : 'Diárias'}</b><span class="dsub" data-dsub="${sc}"></span><span class="sp"></span>
+        return `<div class="card fill snug dp${P.width < 600 ? ' cmp' : ''}" data-sc="${sc}"><div class="dhd"><b>${sc === 'weekly' ? 'Semanais' : 'Diárias'}</b><span class="dsub" data-dsub="${sc}"></span><span class="sp"></span>
           <div class="colswrap pcw"><button class="btn small${hid ? ' active' : ''}" data-pcols="${sc}" aria-haspopup="true" aria-expanded="${pcolsOpen === sc}" title="Escolher quais colunas aparecem">Colunas <b>${P.tasks.length}/${P.allTasks.length}</b> ▾</button>
             <div class="colsmenu${pcolsOpen === sc ? ' open' : ''}" role="group" aria-label="Colunas visíveis"><div class="mh">Colunas visíveis</div>${P.allTasks.map(t => `<div class="mi"><label><input type="checkbox" data-colt="${esc(t.id)}" ${isHidden(t.id) ? '' : 'checked'}> ${esc(tname(t))}</label><button data-solo="${esc(t.id)}" title="Mostrar só esta coluna">só</button></div>`).join('')}<div class="mf"><button class="btn small" data-showall ${hid ? '' : 'disabled'}>Mostrar todas</button></div></div></div>${shown.length > 1 ? `<button class="btn small ghost" data-pvhide="${sc}" title="Ocultar este painel (reative em Painéis no topo)" aria-label="Ocultar painel">${EYE_OFF}</button>` : ''}<button class="btn small ghost" data-dclear="${sc}" title="Desmarcar todas as missões deste período">Desmarcar tudo</button></div>
           <div class="scroll dtbl" style="width:${Math.max(P.width, PANEMIN)}px;--n:${Math.max(P.all.length, 1)}">${P.html}</div></div>`;
@@ -593,7 +593,7 @@
   }
 
 
-  const NAMEW = 132, COLW = 112, PANEMIN = 664;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
+  const NAMEW = 132, COLW = 112, PANEMIN = 390;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
   const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
