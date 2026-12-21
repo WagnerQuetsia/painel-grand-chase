@@ -321,7 +321,7 @@ td.s1 .rcell:hover, td.s2 .rcell:hover { filter: brightness(1.2); }
 .fchip.f2 { color: #6cb6ff; } .fchip.f3 { color: #ffd166; }
 .fchip:hover { background: color-mix(in srgb, currentColor 30%, transparent); }
 .fchip:focus-visible { box-shadow: var(--ring); outline: 0; }
-@media (pointer: coarse) { /* menu de contexto */
+/* menu de contexto */
 #rwpop { position: fixed; z-index: 70; min-width: 180px; padding: var(--s-1); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); display: grid; gap: 2px; }
 #rwpop button { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--h-sm); padding: 0 var(--s-3); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 700 var(--fs-sm)/1 inherit; text-align: left; cursor: pointer; }
 #rwpop button b { font-weight: 800; min-width: 34px; } #rwpop button b.f2 { color: #6cb6ff; } #rwpop button b.f3 { color: #ffd166; }
@@ -330,3 +330,32 @@ td.s1 .rcell:hover, td.s2 .rcell:hover { filter: brightness(1.2); }
 #rwpop .rwo { color: var(--muted); }
 #rwpop hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 @media (pointer: coarse) { #rwpop button { min-height: 44px; } }
+
+/* conta: entrar com senha */
+.amodes { display: flex; gap: var(--s-1); padding: var(--s-1); margin: var(--s-3) 0 var(--s-2); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); }
+.amodes button { flex: 1; min-height: var(--h-sm); border-radius: var(--r-sm); border: 0; background: none; color: var(--muted); font: 700 var(--fs-sm)/1 inherit; cursor: pointer; }
+.amodes button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.amodal form input[type=password] { width: 100%; }
+.amodal .al small { font-weight: 600; opacity: .8; }
+.amodal .am a { color: var(--accent); }
+.apw { margin-top: var(--s-2); }
+.aname { margin-top: var(--s-3); }
+.aname .arow { display: flex; gap: var(--s-2); }
+.aname .arow input { flex: 1; min-width: 0; }
+.acct .at { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+/* avisos (toast): ficam na lateral esquerda, sobre o espaço livre do menu, e nunca cobrem as tabelas */
+@media (min-width: 761px) {
+  #toast, .itoast {
+    left: var(--s-3); right: auto; bottom: 132px; transform: none;
+    width: 191px; max-width: 191px; box-sizing: border-box;
+    flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3);
+    font-size: 13px; line-height: 1.35; text-align: left; z-index: 70;
+  }
+  #toast button, .itoast button { margin: 0; padding: 4px var(--s-3); border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 800 12px/1.2 inherit; cursor: pointer; }
+  #toast button:hover, .itoast button:hover { background: var(--accent); color: var(--accent-ink); }
+}
+@media (max-width: 760px) {
+  #toast, .itoast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }
+}
