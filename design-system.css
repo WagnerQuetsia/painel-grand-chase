@@ -300,20 +300,21 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .fsel .fsl { padding: 0 var(--s-2) 0 var(--s-3); font-size: var(--fs-xs); font-weight: 800; color: var(--muted); }
 .head.dualmode .fsel { display: inline-flex; }
 
-/* missões repetíveis: contador ×N e botões +/− aparecem ao passar o mouse na célula marcada */
+/* missões do Vazio: selo do andar/contagem na célula e menu para escolher 2F / 3F */
 td.rpt { position: relative; }
-.rpn { position: absolute; top: 50%; right: var(--s-2); transform: translateY(-50%); font-size: 11px; font-weight: 800; padding: 0 var(--s-1); border-radius: 999px; background: var(--ok-bg); color: var(--ok); line-height: 16px; }
-.rep { position: absolute; top: 50%; left: var(--s-1); transform: translateY(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity var(--ease); }
-td.rpt:hover .rep, .rep:focus-within { opacity: 1; }
-.rpb { width: 20px; height: 20px; padding: 0; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 800 13px/1 inherit; cursor: pointer; display: grid; place-items: center; }
-.rpb:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-@media (pointer: coarse) { .rep { opacity: 1; } .rpb { width: 28px; height: 28px; } }
-
-/* missões repetíveis: contador ×N e botões +/− aparecem ao passar o mouse na célula marcada */
-td.rpt { position: relative; }
-.rpn { position: absolute; top: 50%; right: var(--s-2); transform: translateY(-50%); font-size: 11px; font-weight: 800; padding: 0 var(--s-1); border-radius: 999px; background: var(--ok-bg); color: var(--ok); line-height: 16px; }
-.rep { position: absolute; top: 50%; left: var(--s-1); transform: translateY(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity var(--ease); }
-td.rpt:hover .rep, .rep:focus-within { opacity: 1; }
-.rpb { width: 20px; height: 20px; padding: 0; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 800 13px/1 inherit; cursor: pointer; display: grid; place-items: center; }
-.rpb:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-@media (pointer: coarse) { .rep { opacity: 1; } .rpb { width: 28px; height: 28px; } }
+.rpn { position: absolute; top: 50%; right: var(--s-2); transform: translateY(-50%); font-size: 11px; font-weight: 800; padding: 0 var(--s-1); border-radius: 999px; background: var(--ok-bg); color: var(--ok); line-height: 16px; pointer-events: none; }
+#rwpop { position: fixed; z-index: 60; min-width: 220px; padding: var(--s-2); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); display: grid; gap: var(--s-1); }
+#rwpop .rwh { display: flex; align-items: baseline; gap: var(--s-2); padding: var(--s-1) var(--s-2) var(--s-2); border-bottom: 1px solid var(--line); }
+#rwpop .rwh b { color: var(--accent); font-size: var(--fs-sm); }
+#rwpop .rwh span { color: var(--muted); font-size: var(--fs-xs); font-weight: 700; flex: 1; }
+#rwpop .rwh em { font-style: normal; font-weight: 800; font-size: var(--fs-xs); color: var(--ok); }
+#rwpop .rwq { padding: var(--s-1) var(--s-2) 0; font-size: var(--fs-xs); font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+#rwpop hr { border: 0; border-top: 1px solid var(--line); margin: var(--s-1) 0; }
+#rwpop button { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--h-md); padding: 0 var(--s-3); border-radius: var(--r-md); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 700 var(--fs-sm)/1 inherit; text-align: left; cursor: pointer; transition: background var(--ease), border-color var(--ease); }
+#rwpop button b { font-size: var(--fs-md); font-weight: 800; min-width: 28px; }
+#rwpop button span { color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
+#rwpop button:hover, #rwpop button:focus-visible { background: var(--panel2); border-color: var(--accent); }
+#rwpop button:focus-visible { box-shadow: var(--ring); outline: 0; }
+#rwpop .rwo { border-color: transparent; background: none; color: var(--muted); font-weight: 600; }
+#rwpop .rwo.bad:hover { color: var(--bad); border-color: var(--bad); }
+@media (pointer: coarse) { #rwpop button { min-height: 48px; } }
