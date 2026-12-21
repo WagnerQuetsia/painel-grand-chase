@@ -333,8 +333,10 @@
     const snap = [JSON.stringify(S.done[sc].map), JSON.stringify([S.items, S.mlog])];
     let msg = '';
     if (a === 'u') {
-      const r = rewardRuns(sc, tid, cid);
-      if (r.length) { if (!undoReward(r[0].ts)) return toast('Não deu para devolver: os fragmentos já foram usados ou editados.'); msg = `${name}: ${r[0].f} devolvido`; if (r.length === 1) setDone(sc, tid, cid, false); }
+      const all = rewardRuns(sc, tid, cid), r = f ? all.filter(x => x.f === f) : all;
+      if (f && !r.length && all.length) return toast(`${name}: nenhum ${f} para desfazer.`);
+      if (!r.length && !done) return;
+      if (r.length) { if (!undoReward(r[0].ts)) return toast('Não deu para devolver: os fragmentos já foram usados ou editados.'); msg = `${name}: ${r[0].f} devolvido`; if (all.length === 1) setDone(sc, tid, cid, false); }
       else { setDone(sc, tid, cid, false); msg = `${name}: desmarcado`; }
     } else {
       if (!done) for (const r of rewardRuns(sc, tid, cid)) { delete r.ref; delete r.per; }   // marcações limpas antes: os itens antigos ficam só no histórico
@@ -376,10 +378,10 @@
   document.addEventListener('mousedown', e => { if (rwPop && !e.target.closest('#rwpop')) closeRwPop(); });
   document.addEventListener('keydown', e => { if (rwPop && e.key === 'Escape') { closeRwPop(); e.stopPropagation(); } }, true);
   addEventListener('resize', closeRwPop);
-  document.addEventListener('contextmenu', e => { const c = e.target.closest && e.target.closest('[data-rc]'); if (c && route === 'missoes') { e.preventDefault(); const r = c.getBoundingClientRect(); openRwPop(c, e.clientX || r.left, e.clientY || r.bottom); } });
-  // toque: segurar abre o menu (o toque curto soma o andar padrão)
+  document.addEventListener('contextmenu', e => { const c = e.target.closest && e.target.closest('[data-rc]'); if (c && route === 'missoes') { e.preventDefault(); rwAction(scOf(c), c.dataset.t, c.dataset.c, 'u', c.dataset.f); } });
+  // toque: segurar desfaz uma execução do andar (como o botão direito)
   let lpT = 0, lpFired = false;
-  document.addEventListener('pointerdown', e => { const c = e.pointerType === 'touch' && e.target.closest && e.target.closest('[data-rc]'); if (!c) return; lpFired = false; clearTimeout(lpT); lpT = setTimeout(() => { lpFired = true; const r = c.getBoundingClientRect(); openRwPop(c, r.left, r.bottom + 4); }, 500); });
+  document.addEventListener('pointerdown', e => { const c = e.pointerType === 'touch' && e.target.closest && e.target.closest('[data-rc]'); if (!c) return; lpFired = false; clearTimeout(lpT); lpT = setTimeout(() => { lpFired = true; rwAction(scOf(c), c.dataset.t, c.dataset.c, 'u', c.dataset.f); }, 500); });
   ['pointerup', 'pointercancel', 'pointermove'].forEach(ev => document.addEventListener(ev, () => clearTimeout(lpT)));
   // soma o andar padrão para quem ainda não fez a missão neste período
   async function bulkReward(sc, tid, f) {
@@ -678,7 +680,7 @@
     }).join('');
     const rcell = (t, c, ru, d) => {
       const cnt = x => ru.filter(e => e.f === x).length, sum = ['2F', '3F'].map(x => cnt(x) ? cnt(x) + '× ' + x : '').filter(Boolean).join(' · ');
-      const sign = x => { const n = cnt(x); return `<button type="button" class="rf ${x === '2F' ? 'f2' : 'f3'}${n ? ' on' : ''}" data-rc data-f="${x}" data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: somar ${x} (${n} feita${n === 1 ? '' : 's'})" title="${x}: ${n}× neste período. Clique: +${x} (+${esc(S.rewards[x])} ${rewardLabel(t.id)}). Botão direito: desfazer">${x}${n > 1 ? `<sup>${n}</sup>` : ''}</button>`; };
+      const sign = x => { const n = cnt(x); return `<button type="button" class="rf ${x === '2F' ? 'f2' : 'f3'}${n ? ' on' : ''}" data-rc data-f="${x}" data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: somar ${x} (${n} feita${n === 1 ? '' : 's'})" title="${x}: ${n}× neste período. Clique: +${x} (+${esc(S.rewards[x])} ${rewardLabel(t.id)}). Botão direito: desfazer um">${x}${n > 1 ? `<sup>${n}</sup>` : ''}</button>`; };
       return `<span class="rcell${d && !ru.length ? ' nofl' : ''}" title="${sum ? sum + ' neste período' : d ? 'Marcada sem itens' : ''}">${sign('2F')}${sign('3F')}</span>`;
     };
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
