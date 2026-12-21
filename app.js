@@ -314,6 +314,8 @@
   }
   // missões do Vazio (V rot. / V4): cada execução entrega fragmentos em Materiais conforme o andar feito (2F ou 3F)
   const rewardRuns = (sc, tid, cid) => S.mlog.filter(e => e.ref === `${sc}:${tid}:${cid}` && e.per === S.done[sc].key);
+  // "concluído" de verdade: missão comum = marcada; missão com recompensa (V rot., V4) = marcada sem itens ou com 2+ execuções
+  const isComplete = (sc, tid, cid) => isDone(sc, tid, cid) && (!S.missionRewards[tid] || rewardRuns(sc, tid, cid).length !== 1);
   const rewardLabel = tid => { const c = ITEM_COLS.find(c => c.k === S.missionRewards[tid]); return c ? c.short : ''; };
   const curFloor = tid => S.floorBy[tid] === '2F' ? '2F' : '3F';
   function grantRun(sc, tid, cid, f) {
@@ -678,10 +680,11 @@
   }
 
   // monta o HTML de uma tabela de missões (semanal ou diária) com as colunas visíveis
+  let onlyPend = false;   // faixa de resumo: mostrar só quem ainda tem missão pendente
   function tblParts(sc) {
     const all = activeChars(), allTasks = liveTasks(sc), tasks = allTasks.filter(t => !isHidden(t.id));
     const head = tasks.map(t => {
-      const n = all.filter(c => S.missionRewards[t.id] ? isDone(sc, t.id, c.id) && rewardRuns(sc, t.id, c.id).length !== 1 : isDone(sc, t.id, c.id)).length, tot = all.length;   // colunas com recompensa: conta 1 com 2+ execuções, ou marcada sem itens (concluída antes de existir o registro)
+      const n = all.filter(c => isComplete(sc, t.id, c.id)).length, tot = all.length;
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
       return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cnt ${cls}">${n}/${tot}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
 </th>`;
@@ -692,8 +695,9 @@
       return `<span class="rcell" title="${sum ? sum + ' neste período' : ''}">${sign('2F')}${sign('3F')}</span>`;
     };
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
-    const body = all.map(c => {
-      const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
+    const rows = onlyPend ? all.filter(c => tasks.some(t => !isComplete(sc, t.id, c.id))) : all;
+    const body = rows.map(c => {
+      const full = tasks.length && tasks.every(t => isComplete(sc, t.id, c.id));
       const cells = tasks.map(t => {
         const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id];
         const ru = rw && d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [];
@@ -705,6 +709,7 @@
         ${avatar(c)}<button class="nm" data-row="${c.id}" title="Marcar/desmarcar todas as missões de ${esc(c.name)}">${esc(c.name)}</button></div></td>${cells}</tr>`;
     }).join('');
     const html = !all.length ? `<div class="empty">Nenhum personagem ativo. Marque quem acompanhar no menu Personagens.</div>`
+      : tasks.length && !rows.length ? `<div class="empty">Tudo concluído por aqui.<br><button class="btn small" data-onlypend style="margin-top:12px">Mostrar todos</button></div>`
       : !tasks.length ? `<div class="empty">Todas as colunas estão ocultas.<br><button class="btn small" data-showall style="margin-top:12px">Mostrar todas</button></div>`
       : `<table style="min-width:${NAMEW + tasks.reduce((a, t) => a + colW(t), 0)}px"><colgroup><col style="width:${NAMEW}px">${tasks.map(t => `<col style="width:${colW(t)}px">`).join('')}<col class="fx"></colgroup><thead><tr><th scope="col">Personagem</th>${head}<th class="fx" aria-hidden="true"></th></tr></thead>
       <tbody>${body}</tbody></table>`;
@@ -723,6 +728,17 @@
     cur.outerHTML = dual ? '<div class="dual"></div>' : '<div class="card fill"><div class="scroll" id="tbl"></div></div>';
   }
   const subText = sc => `${sc === 'weekly' ? 'Semanais' : 'Diárias'} · reinicia em ${fmtRemaining(nextReset(sc) - new Date())} (${fmtWhen(nextReset(sc))})`;
+  // faixa de resumo: quanto falta em cada período (considera só as colunas visíveis) + filtro "só pendentes"
+  function sumBarHTML() {
+    const all = activeChars(), seg = sc => {
+      const ts = liveTasks(sc).filter(t => !isHidden(t.id)), tot = ts.length * all.length;
+      const left = ts.reduce((a, t) => a + all.filter(c => !isComplete(sc, t.id, c.id)).length, 0);
+      return { sc, left, tot, label: sc === 'weekly' ? 'Semanais' : 'Diárias' };
+    };
+    const hid = S.paneHide || {}, list = (wantDual() ? ['weekly', 'daily'].filter(k => !hid[k]) : [scope]).map(seg);
+    const lbl = list.length > 1;   // com um painel só, o nome do período já aparece nas abas
+    return list.map(x => `<span class="sb ${x.left ? 'warn' : 'ok'}">${lbl ? `<b>${x.label}</b> ` : ''}${x.tot ? (x.left ? `faltam <em>${x.left}</em> de ${x.tot}` : 'tudo concluído') : 'sem colunas'}</span>`).join('') + `<button type="button" class="sbf${onlyPend ? ' on' : ''}" data-onlypend aria-pressed="${onlyPend}" title="Mostrar só os personagens que ainda têm alguma missão pendente">Só pendentes</button>`;
+  }
   function renderTable() {
     const dual = wantDual(); ensureLayout(dual);
     hc = -1;
@@ -1272,8 +1288,8 @@
 
   function updateSub() {
     const el = $('#sub'); if (!el) return;
-    if ($('#view > .dual')) { el.textContent = 'Semanais e diárias lado a lado'; document.querySelectorAll('[data-dsub]').forEach(x => { x.textContent = 'reinicia em ' + subText(x.dataset.dsub).split('reinicia em ')[1]; }); return; }
-    el.textContent = subText(scope);
+    if ($('#view > .dual')) { el.innerHTML = `<span class="sumbar">${sumBarHTML()}</span>`; document.querySelectorAll('[data-dsub]').forEach(x => { x.textContent = 'reinicia em ' + subText(x.dataset.dsub).split('reinicia em ')[1]; }); return; }
+    el.innerHTML = `<span class="sumbar">${sumBarHTML()}</span><span class="rst" title="${esc(subText(scope).split('reinicia em ')[1])}"> · reinicia em ${esc(fmtRemaining(nextReset(scope) - new Date()))}</span>`;
   }
 
   // ---------- Ordem dos personagens ----------
@@ -1300,7 +1316,7 @@
   const tip = $('#tip');
   function showTip(th) {
     const sc = scOf(th), t = S.tasks[sc].find(x => x.id === th.dataset.task); if (!t) return;
-    const pend = activeChars().filter(c => !isDone(sc, t.id, c.id));
+    const pend = activeChars().filter(c => !isComplete(sc, t.id, c.id));
     tip.innerHTML = `<h4>${esc(tname(t))} — ${pend.length ? `${pend.length} pendente${pend.length > 1 ? 's' : ''}` : 'tudo concluído'}</h4>` +
       (pend.length ? `<div class="list">${pend.map(c => `<span class="chip">${avatar(c)}${esc(c.name)}</span>`).join('')}</div>` : '<span class="muted">Ninguém com recompensa pendente.</span>');
     tip.style.display = 'block';
@@ -1375,6 +1391,7 @@
     if (T.closest('#colsBtn')) { colsOpen = !colsOpen; renderCols(); return; }
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
+    if (T.closest('[data-onlypend]')) { onlyPend = !onlyPend; renderTable(); return; }
     const rc = T.closest('[data-rc]');
     if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', rc.dataset.f || curFloor(rc.dataset.t)); return; }
     const cell = T.closest('.cell');

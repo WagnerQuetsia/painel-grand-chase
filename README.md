@@ -15,3 +15,11 @@ Os dados ficam no navegador (`localStorage`, chave `gcpanel.v1`). Em Configuraç
 - No Supabase › Authentication › URL Configuration: coloque o endereço publicado do painel em **Site URL** e em **Redirect URLs**.
 - Só a chave pública (publishable) está no código. Nunca coloque `secret`/`service_role` aqui.
 - Regras: na primeira vez que um navegador entra numa conta, o que já está na nuvem vence (o local vai para `gcpanel.v1.bak`); depois vale o mais recente.
+
+## Antes de publicar
+
+```bash
+node scripts/verifica.js
+```
+
+Confere a sintaxe dos `.js`, se as chaves do CSS estão balanceadas (uma chave aberta engole as regras seguintes), lista classes de CSS sem uso e, se o Playwright estiver instalado, testa o layout de Missões, Personagens e Materiais em 4 tamanhos de tela.

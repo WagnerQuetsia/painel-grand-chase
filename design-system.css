@@ -7,6 +7,10 @@
    Escala de espaço: 4 · 8 · 12 · 16 · 24 · 32 · 48.
    Alturas de controle: 32 (P) · 40 (M) · 48 (G). Raios: 6 · 8 · 12 · 16.
    ===================================================================== */
+/* ÍNDICE: busque por "======" para achar as seções (Missões: menus · Conta e portão · Avisos); as demais seguem
+   por módulo (Materiais, Missões do Vazio, Modal de configurações).
+   Regra: ao acrescentar estilos, coloque-os junto do módulo a que pertencem; nunca cole no fim do arquivo.
+   Antes de publicar: node scripts/verifica.js */
 :root {
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
   --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px;
@@ -48,7 +52,6 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
   transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform var(--ease), filter var(--ease);
 }
 .btn.small, .seg.small button { min-height: var(--h-sm); padding: 0 var(--s-3); font-size: var(--fs-sm); }
-.btn.large { min-height: var(--h-lg); padding: 0 var(--s-5); font-size: var(--fs-md); }
 .btn svg, .seg button svg { width: 16px; height: 16px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .btn:hover:not(:disabled), .seg button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--panel2); border-color: color-mix(in srgb, var(--muted) 45%, var(--line)); }
 .btn:active:not(:disabled), .seg button:active:not(:disabled) { transform: translateY(1px); }
@@ -63,14 +66,14 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 
 /* ---------- Campos de formulário (rótulo sempre visível acima) ---------- */
 #modal :is(input[type=text], input[type=number], input[type=email], input[type=search], select, textarea),
-.amodal :is(input[type=text], input[type=email], input[type=password], select), .cfmin input, .toolbar input[type=search], .otools select {
+.amodal :is(input[type=text], input[type=email], input[type=password], select), .cfmin input, .otools select {
   min-height: var(--h-md); padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md);
   background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm);
   transition: border-color var(--ease), box-shadow var(--ease);
 }
 #modal textarea { padding: var(--s-3); min-height: 96px; }
 #modal :is(input, select, textarea):hover, .amodal :is(input, select):hover, .cfmin input:hover { border-color: color-mix(in srgb, var(--muted) 50%, var(--line)); }
-#modal :is(input, select, textarea):focus, .amodal :is(input, select):focus, .cfmin input:focus, .toolbar input[type=search]:focus, .otools select:focus {
+#modal :is(input, select, textarea):focus, .amodal :is(input, select):focus, .cfmin input:focus, .otools select:focus {
   outline: none; border-color: var(--focus); box-shadow: var(--ring);
 }
 #modal :is(input, select, textarea):disabled, .amodal :is(input, select):disabled { opacity: .5; cursor: not-allowed; }
@@ -228,24 +231,13 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .dual col.fx { display: table-column; }
 .dual .dtbl table { width: 100%; }
 
-/* ---------- Materiais: recompensas 2F / 3F e histórico ---------- */
+/* ---------- Materiais: histórico e regras de recompensa ---------- */
 .ifb .rwd { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; flex-wrap: wrap; }
-.rwl { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
-.rwl select { width: auto; min-height: var(--h-sm); max-width: 160px; }
 .rwd .btn[data-rw] { min-width: 48px; font-weight: 800; }
 .rwd .btn b { color: var(--accent); }
 .ttab { max-width: 940px; }
 .ttab .trow { grid-template-columns: minmax(104px, 1fr) minmax(230px, 1.7fr) minmax(230px, 1.7fr); }
 .tbody .icell { grid-template-columns: 72px minmax(58px, auto) 26px auto; }
-.irw { display: flex; gap: var(--s-1); justify-content: flex-end; min-width: 0; margin-left: var(--s-1); }
-.rwg { display: inline-flex; align-items: center; gap: var(--s-1); padding-left: var(--s-2); }
-.rwg img { width: 20px; height: 20px; border-radius: var(--r-sm); }
-.rwn { font-size: var(--fs-xs); font-weight: 800; color: var(--muted); margin-right: var(--s-1); }
-.rwg + .rwg { margin-left: var(--s-2); border-left: 1px solid var(--line); }
-.rwb { min-width: 30px; height: clamp(18px, 3.2vh, 24px); padding: 0 var(--s-1); border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 800 11px/1 inherit; cursor: pointer; transition: background var(--ease), color var(--ease), border-color var(--ease); }
-.rwb:hover { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
-.rwb:active { transform: translateY(1px); }
-.irwh { justify-content: flex-end; }
 .hmodal { width: min(640px, 100%); }
 .hmodal .obody { overflow: auto; padding: var(--s-3) var(--s-4) var(--s-4); }
 .hsum { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-3); }
@@ -257,7 +249,7 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .htab .ich { width: auto; }
 .hadd { color: var(--ok); font-weight: 800; }
 .hwarn { color: var(--warn); }
-@media (max-width: 760px) { .ifb .rwd { margin-left: 0; width: 100%; } .ttab .trow { grid-template-columns: minmax(90px, 1fr) minmax(210px, 1.4fr) minmax(210px, 1.4fr); } .rwb { height: 32px; min-width: 36px; } }
+@media (max-width: 760px) { .ifb .rwd { margin-left: 0; width: 100%; } .ttab .trow { grid-template-columns: minmax(90px, 1fr) minmax(210px, 1.4fr) minmax(210px, 1.4fr); } }
 
 /* ---------- Materiais: uma tabela por fragmento ---------- */
 .idual { display: flex; gap: var(--s-3); flex: 1; min-height: 0; align-items: stretch; }
@@ -273,13 +265,11 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 @media (max-width: 760px) {
   .irules > div { position: fixed; left: var(--s-4); right: var(--s-4); top: 30vh; max-width: none; width: auto; max-height: 60vh; overflow: auto; }
   .ifb .rwd { min-width: 0; max-width: 100%; }
-  .rwl { flex: 1 1 100%; } .rwl select { flex: 1; max-width: none; }
   .irules label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 }
 @media (max-width: 760px) {
   .ifb { flex-wrap: wrap; gap: var(--s-2); }
   .ifb .rwd { flex: 1 1 100%; margin-left: 0; }
-  .rwg { padding-left: 0; } .rwg + .rwg { margin-left: 0; border-left: 0; }
   .idual .itcard { flex: none; height: auto; min-height: 0; }
   .idual .ttab { height: auto; }
 }
@@ -294,9 +284,6 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 
 .idual .tbody .icell { grid-template-columns: 72px minmax(60px, 76px) 24px; }
 .hsrc { margin-left: var(--s-1); padding: 1px var(--s-2); border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 700; }
-.fsel { align-items: center; }
-.fsel .fsl { padding: 0 var(--s-2) 0 var(--s-3); font-size: var(--fs-xs); font-weight: 800; color: var(--muted); }
-.head.dualmode .fsel { display: inline-flex; }
 
 /* missões do Vazio: selo do andar/contagem na célula e menu para escolher 2F / 3F */
 
@@ -314,9 +301,9 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 .rf.on:hover.f2 { color: #6cb6ff; } .rf.on:hover.f3 { color: #ffd166; }
 .rf:focus-visible { box-shadow: var(--ring); outline: 0; }
 .rf:active { transform: scale(.92); }
-.rcell.nofl::before { content: "✓"; color: var(--ok); font-weight: 800; font-size: 12px; }
 @media (pointer: coarse) { .rf { opacity: .55; min-width: 36px; min-height: 34px; } td.s1 .rf, td.s2 .rf { opacity: .45; } .rf.on { opacity: 1; } }
 
+/* ====== 4 · Missões: menus da coluna V ====== */
 /* clique no nome da coluna V abre o menu de ação em massa */
 #rwpop .rwh { padding: var(--s-2) var(--s-3) var(--s-1); font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 /* menu de contexto */
@@ -329,6 +316,19 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 #rwpop hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 @media (pointer: coarse) { #rwpop button { min-height: 44px; } }
 
+/* resumo do que falta, na linha de subtítulo de Missões */
+.sumbar { display: inline-flex; flex-wrap: wrap; gap: 0 var(--s-4); }
+.sumbar .sb b { color: var(--text); font-weight: 800; }
+.sumbar .sb em { font-style: normal; font-weight: 800; }
+.sumbar .sb.warn em { color: var(--warn); } .sumbar .sb.ok { color: var(--ok); }
+.sumbar { align-items: center; }
+.sumbar + .rst { white-space: nowrap; }
+.sumbar .sbf { height: 20px; padding: 0 var(--s-2); border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); font: 700 11px/1 inherit; cursor: pointer; transition: color var(--ease), border-color var(--ease), background var(--ease); }
+.sumbar .sbf:hover { color: var(--text); border-color: var(--accent); }
+.sumbar .sbf.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.sumbar .sbf:focus-visible { box-shadow: var(--ring); outline: 0; }
+
+/* ====== 6 · Conta e portão de acesso ====== */
 /* conta: entrar com senha */
 .amodes { display: flex; gap: var(--s-1); padding: var(--s-1); margin: var(--s-3) 0 var(--s-2); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); }
 .amodes button { flex: 1; min-height: var(--h-sm); border-radius: var(--r-sm); border: 0; background: none; color: var(--muted); font: 700 var(--fs-sm)/1 inherit; cursor: pointer; }
@@ -343,24 +343,6 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 .acct .at { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 
-/* avisos (toast): ficam na lateral esquerda, sobre o espaço livre do menu, e nunca cobrem as tabelas */
-@media (min-width: 761px) {
-  #toast, .itoast {
-    left: var(--s-3); right: auto; bottom: 132px; transform: none;
-    width: 191px; max-width: 191px; box-sizing: border-box;
-    flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3);
-    font-size: 13px; line-height: 1.35; text-align: left; z-index: 70;
-  }
-  #toast button, .itoast button { margin: 0; padding: 4px var(--s-3); border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 800 12px/1.2 inherit; cursor: pointer; }
-  #toast button:hover, .itoast button:hover { background: var(--accent); color: var(--accent-ink); }
-}
-@media (max-width: 760px) {
-  #toast, .itoast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }
-}
-
-#rwpop button b.f0 { color: var(--ok); }
-
-td.rwc:hover 
 /* portão de acesso: tela de login antes do painel */
 body.gated .app, body.gated #toast, body.gated #tip { display: none !important; }
 #gate { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--s-4); overflow: auto; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 10%, var(--bg)) 0%, var(--bg) 60%); }
@@ -379,3 +361,23 @@ body.gated .app, body.gated #toast, body.gated #tip { display: none !important; 
 .arq.pendente .ae small { color: var(--warn); }
 .arq .abt { display: inline-flex; gap: var(--s-2); flex: none; }
 .abadge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--warn); color: #1d1500; font: 800 11px/18px inherit; font-style: normal; text-align: center; }
+
+/* ====== 7 · Avisos (toast) ====== */
+/* avisos (toast): ficam na lateral esquerda, sobre o espaço livre do menu, e nunca cobrem as tabelas */
+@media (min-width: 761px) {
+  #toast, .itoast {
+    left: var(--s-3); right: auto; bottom: 132px; transform: none;
+    width: 191px; max-width: 191px; box-sizing: border-box;
+    flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3);
+    font-size: 13px; line-height: 1.35; text-align: left; z-index: 70;
+  }
+  #toast button, .itoast button { margin: 0; padding: 4px var(--s-3); border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 800 12px/1.2 inherit; cursor: pointer; }
+  #toast button:hover, .itoast button:hover { background: var(--accent); color: var(--accent-ink); }
+}
+@media (max-width: 760px) {
+  #toast, .itoast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }
+}
+
+#rwpop button b.f0 { color: var(--ok); }
+
+td.rwc:hover
