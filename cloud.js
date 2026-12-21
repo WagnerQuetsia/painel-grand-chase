@@ -22,7 +22,7 @@
 
   let sess = null; try { sess = JSON.parse(lget(SK) || 'null'); } catch (e) { sess = null; }
   let status = sess ? 'idle' : 'off';     // off | idle | sync | ok | err | offline
-  let msg = '', sentTo = '', timer = 0, busy = false, lastOk = 0, authErr = '';
+  let msg = '', sentTo = '', timer = 0, busy = false, lastOk = 0, authErr = '', amode = lget('gcpanel.pw') === '1' ? 'pass' : 'link', pwOpen = false, pwOk = '';
 
   // ---------- retorno do link mágico: #access_token=...&refresh_token=... ----------
   function readHash() {
@@ -108,6 +108,22 @@
       await api('/auth/v1/otp?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: JSON.stringify({ email, create_user: true }) });
       sentTo = email; changed();
     },
+    // entrar com e-mail e senha: sem e-mail para abrir; o navegador/gerenciador de senhas preenche
+    async signInPassword(email, password) {
+      let j;
+      try { j = await api('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) }); }
+      catch (e) {
+        if (e.status === 400 || e.status === 401) throw new Error('E-mail ou senha incorretos. Se você ainda não criou uma senha, entre pelo link e crie uma em Conta.');
+        throw e;
+      }
+      setSess({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: now() + (j.expires_in || 3600) * 1000, user: j.user ? { id: j.user.id, email: j.user.email } : null });
+      lset('gcpanel.pw', '1'); status = 'idle'; location.reload();
+    },
+    // cria ou troca a senha da conta (precisa estar conectado)
+    async setPassword(password) {
+      await authed('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) });
+      lset('gcpanel.pw', '1');
+    },
     // sair = desconectar E apagar a cópia local deste navegador (para o próximo a entrar não herdar estes dados)
     async signOut() {
       let unsynced = pending() || status === 'err' || status === 'offline';
@@ -140,18 +156,32 @@
       <p class="am">Conectado${u && u.email ? ' como <b>' + esc(u.email) + '</b>' : ''}. Seus dados são salvos na nuvem e aparecem em qualquer aparelho em que você entrar. Ao sair, os dados deste navegador são apagados (continuam na nuvem).</p>
       <p class="am st ${status}">${{ sync: 'Sincronizando…', ok: 'Sincronizado' + (lastOk ? ' às ' + new Date(lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''), err: msg, offline: msg, idle: 'Conectado' }[status] || ''}</p>
       <label class="avol"><input type="checkbox" data-avol ${volatile() ? 'checked' : ''}><span>Apagar os dados deste navegador ao fechar<small>Você continua conectado: ao reabrir, os dados voltam da nuvem sem novo link. Quem abrir este navegador depois entra na sua conta — em computador compartilhado, use Sair.</small></span></label>
+      ${pwOk ? `<p class="am st ok">${esc(pwOk)}</p>` : ''}
+      ${pwOpen ? `<form class="apw" data-apwform autocomplete="on"><input type="text" name="username" autocomplete="username" value="${esc(u && u.email || '')}" hidden>
+        <label class="al" for="apw1">Nova senha <small>(mínimo 8 caracteres)</small></label><input id="apw1" type="password" autocomplete="new-password" minlength="8" required>
+        <label class="al" for="apw2">Repita a senha</label><input id="apw2" type="password" autocomplete="new-password" minlength="8" required>
+        <p class="am err" id="apwerr" hidden></p>
+        <div class="aact"><button class="btn primary" type="submit">Salvar senha</button><button class="btn ghost" type="button" data-apwcancel>Cancelar</button></div></form>`
+      : `<div class="aact"><button class="btn" data-apwopen>${lget('gcpanel.pw') === '1' ? 'Alterar senha' : 'Criar senha de acesso'}</button></div><p class="am"><small>Com senha você entra sem esperar e-mail; o navegador pode preencher para você.</small></p>`}
       <div class="aact"><button class="btn" data-async>Sincronizar agora</button><button class="btn ghost" data-aout>Sair da conta</button></div>`;
     return `<div class="adh"><h2>Entrar para sincronizar</h2><button class="xbtn" data-aclose aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       ${authErr ? `<p class="am err">${esc(authErr)}</p>` : ''}
       ${sentTo ? `<p class="am">Enviamos um link de acesso para <b>${esc(sentTo)}</b>. Abra o e-mail <b>neste navegador</b> e clique no link. Pode levar um minuto; veja também o spam.</p><div class="aact"><button class="btn ghost" data-aagain>Usar outro e-mail</button></div>`
-      : `<p class="am">Sem senha: você recebe um link por e-mail. Depois de entrar, seus dados ficam salvos na nuvem e acompanham você em qualquer aparelho. O que já está neste navegador é enviado na primeira vez.</p>
-         <label class="al" for="aemail">E-mail</label><input id="aemail" type="email" autocomplete="email" placeholder="voce@exemplo.com"><p class="am err" id="aerr" hidden></p>
-         <div class="aact"><button class="btn primary" data-asend>Enviar link de acesso</button></div>`}`;
+      : `<div class="amodes" role="tablist" aria-label="Forma de entrar"><button type="button" role="tab" data-amode="pass" aria-selected="${amode === 'pass'}">E-mail e senha</button><button type="button" role="tab" data-amode="link" aria-selected="${amode === 'link'}">Link por e-mail</button></div>
+         ${amode === 'pass'
+           ? `<form data-apassform autocomplete="on"><label class="al" for="aemail">E-mail</label><input id="aemail" name="username" type="email" autocomplete="username" placeholder="voce@exemplo.com" required>
+              <label class="al" for="apass">Senha</label><input id="apass" name="password" type="password" autocomplete="current-password" required>
+              <p class="am err" id="aerr" hidden></p>
+              <div class="aact"><button class="btn primary" type="submit">Entrar</button></div>
+              <p class="am"><small>Ainda não tem senha? Entre uma vez pelo <a href="#" data-amode="link">link por e-mail</a> e crie a senha em Conta. Esqueceu? Use o link também.</small></p></form>`
+           : `<p class="am">Você recebe um link por e-mail. Depois de entrar, seus dados ficam salvos na nuvem e acompanham você em qualquer aparelho. O que já está neste navegador é enviado na primeira vez.</p>
+              <label class="al" for="aemail">E-mail</label><input id="aemail" type="email" autocomplete="email" placeholder="voce@exemplo.com"><p class="am err" id="aerr" hidden></p>
+              <div class="aact"><button class="btn primary" data-asend>Enviar link de acesso</button></div>`}`}`;
   }
   function renderDlg() { const d = $('#adlg'); if (d && d.classList.contains('open')) $('#abody').innerHTML = dlgBody(); }
   function changed() { renderBtn(); renderDlg(); }
   function openDlg() { authErr = authErr; $('#abody').innerHTML = dlgBody(); $('#adlg').classList.add('open'); setTimeout(() => $('#aemail')?.focus(), 30); }
-  function closeDlg() { $('#adlg').classList.remove('open'); authErr = ''; }
+  function closeDlg() { $('#adlg').classList.remove('open'); authErr = ''; pwOpen = false; pwOk = ''; }
 
   function mount() {
     const side = $('.side'), spacer = $('.side .spacer'); if (!side) return;
@@ -161,7 +191,10 @@
     b.addEventListener('click', openDlg);
     d.addEventListener('click', async e => {
       const t = e.target;
-      if (t.closest('[data-aclose]')) closeDlg();
+      if (t.closest('[data-amode]')) { e.preventDefault(); amode = t.closest('[data-amode]').dataset.amode; authErr = ''; changed(); setTimeout(() => $('#aemail')?.focus(), 30); }
+      else if (t.closest('[data-apwopen]')) { pwOpen = true; pwOk = ''; changed(); setTimeout(() => $('#apw1')?.focus(), 30); }
+      else if (t.closest('[data-apwcancel]')) { pwOpen = false; changed(); }
+      else if (t.closest('[data-aclose]')) closeDlg();
       else if (t.closest('[data-aout]')) { if (await L.signOut()) closeDlg(); }
       else if (t.closest('[data-aagain]')) { sentTo = ''; changed(); }
       else if (t.closest('[data-async]')) sync();
@@ -172,8 +205,26 @@
         try { authErr = ''; await L.signIn(v); } catch (err) { er.textContent = 'Não foi possível enviar o link. Confira o e-mail digitado e tente de novo em instantes. Detalhe: ' + err.message; er.hidden = false; t.closest('[data-asend]').disabled = false; }
       }
     });
+    d.addEventListener('submit', async e => {
+      e.preventDefault(); const f = e.target, btn = f.querySelector('[type=submit]');
+      const show = m => { const er = f.querySelector('.am.err'); if (er) { er.textContent = m; er.hidden = false; } };
+      if (f.matches('[data-apassform]')) {
+        const v = ($('#aemail').value || '').trim(), pw = $('#apass').value;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return show('Digite um e-mail válido, por exemplo nome@exemplo.com.');
+        if (!pw) return show('Digite a senha.');
+        btn.disabled = true;
+        try { await L.signInPassword(v, pw); } catch (err) { btn.disabled = false; show(err.message.startsWith('HTTP') ? 'Não foi possível entrar agora. Verifique a conexão e tente de novo. Detalhe: ' + err.message : err.message); }
+      } else if (f.matches('[data-apwform]')) {
+        const a = $('#apw1').value, b = $('#apw2').value;
+        if (a.length < 8) return show('Use pelo menos 8 caracteres.');
+        if (a !== b) return show('As duas senhas não são iguais.');
+        btn.disabled = true;
+        try { await L.setPassword(a); pwOpen = false; pwOk = 'Senha salva. Da próxima vez, entre com e-mail e senha.'; changed(); }
+        catch (err) { btn.disabled = false; show('Não foi possível salvar a senha agora. Tente de novo em instantes. Detalhe: ' + err.message); }
+      }
+    });
     d.addEventListener('change', e => { if (e.target.matches('[data-avol]')) lset(VOL, e.target.checked ? '1' : '0'); });
-    d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aemail') $('[data-asend]').click(); });
+    d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aemail' && $('[data-asend]')) $('[data-asend]').click(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && d.classList.contains('open')) { e.stopPropagation(); closeDlg(); } }, true);
     renderBtn(); if (authErr) openDlg();
     if (sess) { me().catch(() => {}).then(() => { renderBtn(); return sync(); }); }
