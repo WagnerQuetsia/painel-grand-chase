@@ -57,7 +57,8 @@
     items: {},                           // fragmentos: { [charId]: { arm: '5,86', acc: '' } }
     itemCfg: { arm: { per: 2, need: 40 }, acc: { per: 2, need: 40 } },
     rewards: { '2F': '2,4', '3F': '2,6' },   // recompensa por clique (prontos,soltos), somada em Unificado e Apocalipse
-    missionRewards: { vr: 'arm:3F', v4: 'acc:3F' },   // missão concluída → fragmento:recompensa (V1-V3 = Unificado, V4 = Apocalipse)
+    floor: '3F',                         // andar que você está fazendo nas missões do Vazio (define a recompensa ao marcar)
+    missionRewards: { vr: 'arm', v4: 'acc' },   // missão concluída → fragmento (V1-V3 = Unificado, V4 = Apocalipse)
     mlog: [],                            // histórico: [{ ts, id, f, add }], mais recente primeiro
   });
 
@@ -226,7 +227,8 @@
       if (sc === 'weekly' && (+s.v || 1) < 2 && d.tasks.weekly.map(t => t.name).join('|') === "Void Invasion|Void Apocalypse|Abyssal Path|Wizard's Lab")
         d.tasks.weekly = DEFAULTS().tasks.weekly;
       if (s.rewards && typeof s.rewards === 'object') for (const f of ['2F', '3F']) { const t = cleanFrag(s.rewards[f]); if (t) d.rewards[f] = t; }
-      if (s.missionRewards && typeof s.missionRewards === 'object') { d.missionRewards = {}; for (const tid in s.missionRewards) if (/^[\w-]{1,24}$/.test(tid) && /^((arm|acc):(2F|3F))?$/.test(s.missionRewards[tid])) d.missionRewards[tid] = s.missionRewards[tid]; }
+      if (s.floor === '2F' || s.floor === '3F') d.floor = s.floor;
+      if (s.missionRewards && typeof s.missionRewards === 'object') { d.missionRewards = {}; for (const tid in s.missionRewards) { const v = String(s.missionRewards[tid]).split(':')[0]; if (/^[\w-]{1,24}$/.test(tid) && (v === 'arm' || v === 'acc' || v === '')) d.missionRewards[tid] = v; } }
       if (Array.isArray(s.mlog)) d.mlog = s.mlog.filter(e => e && d.chars[e.id] && (e.f === '2F' || e.f === '3F') && Number.isFinite(+e.ts)).slice(0, MLOG_MAX).map(e => ({ ts: +e.ts, id: e.id, f: e.f, k: e.k === 'arm' || e.k === 'acc' ? e.k : 'both', add: cleanFrag(e.add) || '0,0', ref: typeof e.ref === 'string' ? e.ref.slice(0, 60) : undefined, per: e.per != null && Number.isFinite(+e.per) ? +e.per : undefined }));
       if (s.items && typeof s.items === 'object') for (const id in d.chars) if (s.items[id]) for (const k of ['arm', 'acc']) { const t = cleanFrag(s.items[id][k]); if (t) (d.items[id] = d.items[id] || {})[k] = t; }
       if (s.itemHide && typeof s.itemHide === 'object') for (const id in d.chars) if (s.itemHide[id]) d.itemHide[id] = true;
@@ -313,7 +315,7 @@
   // concluir uma missão do Vazio entrega os fragmentos em Materiais; desmarcar devolve (uma vez por período)
   function missionReward(sc, tid, cid, on) {
     const cfg = S.missionRewards[tid]; if (!cfg || !BYID[cid]) return;
-    const [k, f] = cfg.split(':'), ref = `${sc}:${tid}:${cid}`, per = S.done[sc].key, lbl = ITEM_COLS.find(c => c.k === k).short;
+    const k = cfg, f = S.floor, ref = `${sc}:${tid}:${cid}`, per = S.done[sc].key, lbl = ITEM_COLS.find(c => c.k === k).short;
     const hit = S.mlog.find(e => e.ref === ref && e.per === per);
     if (on) {
       if (hit) return;   // já recebeu neste período (ex.: desmarcou tudo e marcou de novo)
@@ -419,7 +421,7 @@
       <div class="ifb">
         <div class="colswrap"><button class="btn small" id="ipmBtn" data-ipm aria-haspopup="true" aria-expanded="${IV.menu}">Personagens <b>${shown}/${S.order.length}</b></button>
           <div class="colsmenu ipmenu${IV.menu ? ' open' : ''}" id="ipm" role="group" aria-label="Personagens na lista"><div class="mh">Personagens na lista <span class="ipact"><button data-ipall="1">Todos</button><button data-ipall="0">Nenhum</button></span></div><div class="ipgrid">${S.order.map(id => `<label class="ipk"><input type="checkbox" data-ipc="${id}" ${S.itemHide[id] ? '' : 'checked'}>${avatar(BYID[id])}<span>${esc(BYID[id].name)}</span></label>`).join('')}</div></div></div>
-        <details class="irules"><summary>Regras</summary><div>${ITEM_COLS.map(c => { const cfg = S.itemCfg[c.k]; return `<label>${c.short}: peça = <input class="icfg" data-cfg="${c.k}.need" value="${cfg.need}" inputmode="numeric"> · <input class="icfg" data-cfg="${c.k}.per" value="${cfg.per}" inputmode="numeric"> soltos = 1</label>`; }).join('')}<label>Recompensa por clique em cada fragmento (prontos,soltos): ${['2F', '3F'].map(f => `${f} <input class="icfg" data-rwcfg="${f}" value="${esc(S.rewards[f])}" inputmode="decimal" aria-label="Recompensa ${f}">`).join(' · ')}</label>${S.tasks.weekly.filter(t => t.grp === 'vazio').map(t => `<label>Ao concluir <b>${esc(t.name)}</b> em Missões: <select class="icfg msel" data-mrw="${esc(t.id)}" aria-label="Recompensa ao concluir ${esc(t.name)}"><option value="">Nenhuma</option>${ITEM_COLS.map(c => ['2F', '3F'].map(f => `<option value="${c.k}:${f}"${S.missionRewards[t.id] === c.k + ':' + f ? ' selected' : ''}>${c.short} · ${f}</option>`).join('')).join('')}</select></label>`).join('')}</div></details>
+        <details class="irules"><summary>Regras</summary><div>${ITEM_COLS.map(c => { const cfg = S.itemCfg[c.k]; return `<label>${c.short}: peça = <input class="icfg" data-cfg="${c.k}.need" value="${cfg.need}" inputmode="numeric"> · <input class="icfg" data-cfg="${c.k}.per" value="${cfg.per}" inputmode="numeric"> soltos = 1</label>`; }).join('')}<label>Recompensa por clique em cada fragmento (prontos,soltos): ${['2F', '3F'].map(f => `${f} <input class="icfg" data-rwcfg="${f}" value="${esc(S.rewards[f])}" inputmode="decimal" aria-label="Recompensa ${f}">`).join(' · ')}</label>${S.tasks.weekly.filter(t => t.grp === 'vazio').map(t => `<label>Ao concluir <b>${esc(t.name)}</b> em Missões, entrega em: <select class=\"icfg msel\" data-mrw=\"${esc(t.id)}\" aria-label=\"Fragmento entregue ao concluir ${esc(t.name)}\"><option value=\"\">Nenhum</option>${ITEM_COLS.map(c => `<option value=\"${c.k}\"${S.missionRewards[t.id] === c.k ? ' selected' : ''}>${c.short}</option>`).join('')}</select></label>`).join('')}</div></details>
         <div class="rwd" role="group" aria-label="Inserir recompensa da missão">
           <label class="rwl">Inserir em <select id="rwTarget" aria-label="Personagem que recebe a recompensa">${(ids.length ? ids : S.order).map(id => `<option value="${id}"${id === tgt ? ' selected' : ''}>${esc(BYID[id].name)}</option>`).join('')}</select></label>
           ${ITEM_COLS.map(c => `<span class="rwg" role="group" aria-label="Recompensa ${c.short}"><img src="${ic[c.k] || ''}" alt="" title="${c.short}"><span class="rwn">${c.short}</span>${['2F', '3F'].map(f => `<button class="btn small primary" data-rw="${c.k}:${f}" title="${f}: +${S.rewards[f]} em ${c.short}">${f}</button>`).join('')}</span>`).join('')}
@@ -577,6 +579,7 @@
             <button class="btn small" id="colsBtn" aria-haspopup="true"></button>
             <div class="colsmenu" id="colsMenu" role="group" aria-label="Colunas visíveis"></div>
           </div>
+          <div class="seg fsel" id="fsel" role="group" aria-label="Andar do Vazio que você está fazendo" title="Ao marcar V rot. ou V4, entra a recompensa do andar escolhido: 2F = +${S.rewards['2F']} · 3F = +${S.rewards['3F']}"><span class="fsl">Vazio</span><button data-floor="2F" aria-pressed="${S.floor === '2F'}">2F</button><button data-floor="3F" aria-pressed="${S.floor === '3F'}">3F</button></div>
           <button class="btn small ghost" id="clearAll" title="Desmarcar todas as missões do período atual">Desmarcar tudo</button>
           <div class="seg pvis" role="group" aria-label="Painéis exibidos" title="Escolha quais painéis aparecem">
             <button data-pvis="weekly">Semanais</button><button data-pvis="daily">Diárias</button>
@@ -1299,6 +1302,8 @@
     const nav = T.closest('[data-route]');
     if (nav) { go(nav.dataset.route); return; }
     if (T.closest('#colsBtn')) { colsOpen = !colsOpen; renderCols(); return; }
+    const fl2 = T.closest('[data-floor]');
+    if (fl2) { S.floor = fl2.dataset.floor; save(); for (const b of document.querySelectorAll('[data-floor]')) b.setAttribute('aria-pressed', String(b.dataset.floor === S.floor)); toast(`Andar ${S.floor}: as próximas marcações de V rot. e V4 entregam +${S.rewards[S.floor]}`); return; }
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
     const cell = T.closest('.cell');
