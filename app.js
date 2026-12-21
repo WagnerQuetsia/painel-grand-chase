@@ -316,7 +316,7 @@
   const rewardRuns = (sc, tid, cid) => S.mlog.filter(e => e.ref === `${sc}:${tid}:${cid}` && e.per === S.done[sc].key);
   const rewardLabel = tid => { const c = ITEM_COLS.find(c => c.k === S.missionRewards[tid]); return c ? c.short : ''; };
   const curFloor = tid => S.floorBy[tid] === '2F' ? '2F' : '3F';
-  const floorSeg = t => `<span class="fseg" role="group" aria-label="Andar padrão de ${esc(tname(t))}">${['2F', '3F'].map(f => `<button type="button" class="${f === '2F' ? 'f2' : 'f3'}" data-fl="${esc(t.id)}:${f}" aria-pressed="${curFloor(t.id) === f}" title="Andar padrão ${f}: um clique na célula soma +${esc(S.rewards[f])}">${f}</button>`).join('')}<button type="button" class="fall" data-fall="${esc(t.id)}" title="Somar o andar padrão para todos que ainda não fizeram" aria-label="Somar para todos que ainda não fizeram ${esc(tname(t))}">＋</button></span>`;
+  const floorChip = t => { const f = curFloor(t.id), o = f === '2F' ? '3F' : '2F'; return `<button type="button" class="fchip ${f === '2F' ? 'f2' : 'f3'}" data-flc="${esc(t.id)}" title="Andar padrão: ${f} (+${esc(S.rewards[f])} ${rewardLabel(t.id)} por clique). Clique para trocar para ${o}" aria-label="Andar padrão ${f}. Trocar para ${o}">${f}</button>`; };
   function grantRun(sc, tid, cid, f) {
     const k = S.missionRewards[tid]; if (!k || !BYID[cid] || !S.rewards[f]) return;
     const [aw, al] = splitFrag(S.rewards[f]), [w, l] = splitFrag((S.items[cid] || {})[k]);
@@ -658,7 +658,8 @@
     const head = tasks.map(t => {
       const n = all.filter(c => isDone(sc, t.id, c.id)).length, tot = all.length;
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
-      return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in">${S.missionRewards[t.id] ? `<span class="h1"><span class="tt">${esc(tname(t))}</span>${floorSeg(t)}</span>` : `<span class="tt">${esc(tname(t))}</span>`}<span class="cnt ${cls}">${n}/${tot}</span></div>
+      return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cr"><span class="cnt ${cls}">${n}/${tot}</span>${floorChip(t)}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
+      ${S.missionRewards[t.id] ? `<button type="button" class="hall" data-fall="${esc(t.id)}" aria-label="Somar ${curFloor(t.id)} para todos que ainda não fizeram ${esc(tname(t))}" title="Somar ${curFloor(t.id)} (+${esc(S.rewards[curFloor(t.id)])} ${rewardLabel(t.id)}) para todos que ainda não fizeram">＋</button>` : ''}
       <button class="hidecol" data-hide="${esc(t.id)}" aria-label="Ocultar coluna ${esc(tname(t))}" title="Ocultar esta coluna">${EYE_OFF}</button></th>`;
     }).join('');
     const rcell = (t, c, ru, d) => {
@@ -732,7 +733,7 @@
 
 
   const NAMEW = 132, COLW = 112, PANEMIN = 412;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
-  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52, S.missionRewards[t.id] ? 132 : 0);   // missão com recompensa: botões 2F / 3F / ↶ com contagem
+  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // missão com recompensa: botões 2F / 3F / ↶ com contagem
   const colW0 = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
@@ -1349,8 +1350,8 @@
     if (T.closest('#colsBtn')) { colsOpen = !colsOpen; renderCols(); return; }
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
-    const fl = T.closest('[data-fl]'), fall = T.closest('[data-fall]'), rc = T.closest('[data-rc]');
-    if (fl) { const [tid, f] = fl.dataset.fl.split(':'); S.floorBy[tid] = f; save(); renderTable(); return; }
+    const flc = T.closest('[data-flc]'), fall = T.closest('[data-fall]'), rc = T.closest('[data-rc]');
+    if (flc) { const tid = flc.dataset.flc; S.floorBy[tid] = curFloor(tid) === '2F' ? '3F' : '2F'; save(); renderTable(); return; }
     if (fall) { bulkReward(scOf(fall), fall.dataset.fall); return; }
     if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', curFloor(rc.dataset.t)); return; }
     const cell = T.closest('.cell');
