@@ -435,19 +435,17 @@
     el.innerHTML = cellRes(r, cfg); el.title = fragTitle(r, cfg); el.classList.toggle('can', r.full > 0);
     fb.disabled = r.full < 1; fb.title = r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar';
   }
-  const rwBtns = (id, k) => `<span class="irw" role="group" aria-label="Inserir recompensa em ${esc(BYID[id].name)} (${ITEM_COLS.find(c => c.k === k).short})">${['2F', '3F'].map(f => `<button type="button" class="rwb" data-rwrow="${id}:${k}:${f}" title="${f}: +${S.rewards[f]} ${ITEM_COLS.find(c => c.k === k).short} em ${esc(BYID[id].name)}" aria-label="Inserir ${f} em ${ITEM_COLS.find(c => c.k === k).short} de ${esc(BYID[id].name)}">${f}</button>`).join('')}</span>`;
   // uma linha de UMA tabela (Unificado e Apocalipse ficam em tabelas separadas)
   const itemRowHTML = k => id => {
     const c = BYID[id];
     return `<div class="trow${(S.items[id] && Object.keys(S.items[id]).length) ? ' has' : ''}"><span class="ich">${avatar(c)}<b>${esc(c.name)}</b></span>${ITEM_COLS.filter(col => col.k === k).map(col => {
       const t = (S.items[id] || {})[col.k] || '', cfg = S.itemCfg[col.k], r = fragCalc(t, cfg);
-      return `<div class="icell"><input class="fin" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0" data-ch="${id}" data-k="${col.k}" value="${esc(t)}" aria-label="${col.label} de ${esc(c.name)}">${rwBtns(id, col.k)}<span class="ipg${r.full > 0 ? ' can' : ''}" id="fr-${id}-${col.k}" title="${esc(fragTitle(r, cfg))}">${cellRes(r, cfg)}</span><button type="button" class="ifg" id="fb-${id}-${col.k}" data-forge="${id}.${col.k}" ${r.full > 0 ? '' : 'disabled'} title="${r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar'}" aria-label="Forjar ${col.label}">${HAMMER}</button></div>`;
+      return `<div class="icell"><input class="fin" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0" data-ch="${id}" data-k="${col.k}" value="${esc(t)}" aria-label="${col.label} de ${esc(c.name)}"><span class="ipg${r.full > 0 ? ' can' : ''}" id="fr-${id}-${col.k}" title="${esc(fragTitle(r, cfg))}">${cellRes(r, cfg)}</span><button type="button" class="ifg" id="fb-${id}-${col.k}" data-forge="${id}.${col.k}" ${r.full > 0 ? '' : 'disabled'} title="${r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar'}" aria-label="Forjar ${col.label}">${HAMMER}</button></div>`;
     }).join('')}</div>`;
   };
   const itemTableHTML = (col, ids, ic) => `<div class="card fill itcard" data-itab="${col.k}"><div class="ttab" id="igrid-${col.k}"><div class="trow thd"><span>Personagem</span><div class="ihc"><img src="${ic[col.k] || ''}" alt=""><span>${col.short}</span></div></div>${ids.length ? `<div class="tbody" style="--ir:${ids.length}">${ids.map(itemRowHTML(col.k)).join('')}</div>` : '<p class="iempty">Nenhum personagem neste filtro.</p>'}</div></div>`;
   function renderItems() {
     const ic = window.ITEMICONS || {}, ids = iVisible(), shown = ids.length;
-    const tgt = (IV.target && BYID[IV.target] && (ids.includes(IV.target) || !ids.length)) ? IV.target : (ids[0] || S.order[0] || '');
     $('#view').innerHTML = `
       <div class="head ihead"><div><h1>Materiais</h1><p>Digite <b>prontos,soltos</b> (ex.: <b>5,86</b>) · resultado = total/peça (40/40 = 1 inteira) · Enter/↑↓ desce de personagem</p></div>
       </div>
@@ -456,9 +454,7 @@
         <div class="colswrap"><button class="btn small" id="ipmBtn" data-ipm aria-haspopup="true" aria-expanded="${IV.menu}">Personagens <b>${shown}/${S.order.length}</b></button>
           <div class="colsmenu ipmenu${IV.menu ? ' open' : ''}" id="ipm" role="group" aria-label="Personagens na lista"><div class="mh">Personagens na lista <span class="ipact"><button data-ipall="1">Todos</button><button data-ipall="0">Nenhum</button></span></div><div class="ipgrid">${S.order.map(id => `<label class="ipk"><input type="checkbox" data-ipc="${id}" ${S.itemHide[id] ? '' : 'checked'}>${avatar(BYID[id])}<span>${esc(BYID[id].name)}</span></label>`).join('')}</div></div></div>
         <details class="irules"><summary>Regras</summary><div>${ITEM_COLS.map(c => { const cfg = S.itemCfg[c.k]; return `<label>${c.short}: peça = <input class="icfg" data-cfg="${c.k}.need" value="${cfg.need}" inputmode="numeric"> · <input class="icfg" data-cfg="${c.k}.per" value="${cfg.per}" inputmode="numeric"> soltos = 1</label>`; }).join('')}<label>Recompensa por clique em cada fragmento (prontos,soltos): ${['2F', '3F'].map(f => `${f} <input class="icfg" data-rwcfg="${f}" value="${esc(S.rewards[f])}" inputmode="decimal" aria-label="Recompensa ${f}">`).join(' · ')}</label>${S.tasks.weekly.filter(t => t.grp === 'vazio').map(t => `<label>Ao concluir <b>${esc(t.name)}</b> em Missões, entrega em: <select class=\"icfg msel\" data-mrw=\"${esc(t.id)}\" aria-label=\"Fragmento entregue ao concluir ${esc(t.name)}\"><option value=\"\">Nenhum</option>${ITEM_COLS.map(c => `<option value=\"${c.k}\"${S.missionRewards[t.id] === c.k ? ' selected' : ''}>${c.short}</option>`).join('')}</select></label>`).join('')}</div></details>
-        <div class="rwd" role="group" aria-label="Inserir recompensa da missão">
-          <label class="rwl">Inserir em <select id="rwTarget" aria-label="Personagem que recebe a recompensa">${(ids.length ? ids : S.order).map(id => `<option value="${id}"${id === tgt ? ' selected' : ''}>${esc(BYID[id].name)}</option>`).join('')}</select></label>
-          ${ITEM_COLS.map(c => `<span class="rwg" role="group" aria-label="Recompensa ${c.short}"><img src="${ic[c.k] || ''}" alt="" title="${c.short}"><span class="rwn">${c.short}</span>${['2F', '3F'].map(f => `<button class="btn small primary" data-rw="${c.k}:${f}" title="${f}: +${S.rewards[f]} em ${c.short}">${f}</button>`).join('')}</span>`).join('')}
+        <div class="rwd">
           <button class="btn small" data-rwhist title="Ver onde cada recompensa foi inserida">Histórico <b>${S.mlog.length}</b></button>
         </div>
       </div>
@@ -470,15 +466,6 @@
   // recompensas das missões (2F / 3F): somam "prontos,soltos" nos dois fragmentos do personagem e ficam no histórico
   const splitFrag = t => { const [a, b] = String(t || '').split(','); return [+a || 0, +b || 0]; };
   const fragStr = (w, l) => (w || l) ? `${w},${l}` : '';
-  let lastAdd = 0;
-  function addReward(id, k, f) {
-    if (!BYID[id]) return;
-    const [aw, al] = splitFrag(S.rewards[f]), lbl = ITEM_COLS.find(c => c.k === k).short;
-    for (const col of ITEM_COLS.filter(c => c.k === k)) { const [w, l] = splitFrag((S.items[id] || {})[col.k]); (S.items[id] = S.items[id] || {})[col.k] = fragStr(w + aw, l + al); }
-    const ts = Date.now(); S.mlog.unshift({ ts, id, f, k, add: S.rewards[f] }); S.mlog.length = Math.min(S.mlog.length, MLOG_MAX);
-    lastAdd = ts; IV.target = id; save(); renderItems();
-    rewardToast(`<b>${f}</b> inserido em <b>${esc(BYID[id].name)}</b> · +${esc(S.rewards[f])} em ${lbl} <button type="button" data-undoadd="${ts}">Desfazer</button>`);
-  }
   function rewardToast(html) {
     const tt = $('#itoast'); if (!tt) return;
     tt.hidden = false; tt.innerHTML = html;
@@ -514,15 +501,10 @@
       return;
     }
     if (route !== 'itens') return;
-    const rw = e.target.closest('[data-rw]'), rr = e.target.closest('[data-rwrow]'), hs = e.target.closest('[data-rwhist]'), ua = e.target.closest('[data-undoadd]');
-    if (rw) { const [k, f] = rw.dataset.rw.split(':'); addReward($('#rwTarget')?.value, k, f); }
-    else if (rr) { const [id, k, f] = rr.dataset.rwrow.split(':'); addReward(id, k, f); }
-    else if (hs) openHist();
-    else if (ua) { if (undoReward(+ua.dataset.undoadd)) { renderItems(); const tt = $('#itoast'); if (tt) tt.hidden = true; } }
+    if (e.target.closest('[data-rwhist]')) openHist();
   });
   document.addEventListener('change', e => {
     if (route !== 'itens') return;
-    if (e.target.id === 'rwTarget') IV.target = e.target.value;
     if (e.target.dataset && e.target.dataset.mrw) { S.missionRewards[e.target.dataset.mrw] = e.target.value; save(); return; }
     const c = e.target.closest && e.target.closest('[data-rwcfg]');
     if (c) { const v = cleanFrag(c.value); if (v) { S.rewards[c.dataset.rwcfg] = v; save(); } renderItems(); }
