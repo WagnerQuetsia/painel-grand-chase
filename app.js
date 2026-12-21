@@ -57,6 +57,7 @@
     items: {},                           // fragmentos: { [charId]: { arm: '5,86', acc: '' } }
     itemCfg: { arm: { per: 2, need: 40 }, acc: { per: 2, need: 40 } },
     rewards: { '2F': '2,4', '3F': '2,6' },   // recompensa por clique (prontos,soltos), somada em Unificado e Apocalipse
+    floorBy: { vr: '3F', v4: '3F' },     // andar padrão de cada missão do Vazio (um clique na célula soma este andar)
     missionRewards: { vr: 'arm', v4: 'acc' },   // missão concluída → fragmento (V1-V3 = Unificado, V4 = Apocalipse)
     mlog: [],                            // histórico: [{ ts, id, f, add }], mais recente primeiro
   });
@@ -226,6 +227,7 @@
       if (sc === 'weekly' && (+s.v || 1) < 2 && d.tasks.weekly.map(t => t.name).join('|') === "Void Invasion|Void Apocalypse|Abyssal Path|Wizard's Lab")
         d.tasks.weekly = DEFAULTS().tasks.weekly;
       if (s.rewards && typeof s.rewards === 'object') for (const f of ['2F', '3F']) { const t = cleanFrag(s.rewards[f]); if (t) d.rewards[f] = t; }
+      if (s.floorBy && typeof s.floorBy === 'object') for (const tid in s.floorBy) if (/^[\w-]{1,24}$/.test(tid) && (s.floorBy[tid] === '2F' || s.floorBy[tid] === '3F')) d.floorBy[tid] = s.floorBy[tid];
       if (s.missionRewards && typeof s.missionRewards === 'object') { d.missionRewards = {}; for (const tid in s.missionRewards) { const v = String(s.missionRewards[tid]).split(':')[0]; if (/^[\w-]{1,24}$/.test(tid) && (v === 'arm' || v === 'acc' || v === '')) d.missionRewards[tid] = v; } }
       if (Array.isArray(s.mlog)) d.mlog = s.mlog.filter(e => e && d.chars[e.id] && (e.f === '2F' || e.f === '3F') && Number.isFinite(+e.ts)).slice(0, MLOG_MAX).map(e => ({ ts: +e.ts, id: e.id, f: e.f, k: e.k === 'arm' || e.k === 'acc' ? e.k : 'both', add: cleanFrag(e.add) || '0,0', ref: typeof e.ref === 'string' ? e.ref.slice(0, 60) : undefined, per: e.per != null && Number.isFinite(+e.per) ? +e.per : undefined }));
       if (s.items && typeof s.items === 'object') for (const id in d.chars) if (s.items[id]) for (const k of ['arm', 'acc']) { const t = cleanFrag(s.items[id][k]); if (t) (d.items[id] = d.items[id] || {})[k] = t; }
@@ -313,6 +315,8 @@
   // missões do Vazio (V rot. / V4): cada execução entrega fragmentos em Materiais conforme o andar feito (2F ou 3F)
   const rewardRuns = (sc, tid, cid) => S.mlog.filter(e => e.ref === `${sc}:${tid}:${cid}` && e.per === S.done[sc].key);
   const rewardLabel = tid => { const c = ITEM_COLS.find(c => c.k === S.missionRewards[tid]); return c ? c.short : ''; };
+  const curFloor = tid => S.floorBy[tid] === '2F' ? '2F' : '3F';
+  const floorSeg = t => `<span class="fseg" role="group" aria-label="Andar padrão de ${esc(tname(t))}">${['2F', '3F'].map(f => `<button type="button" class="${f === '2F' ? 'f2' : 'f3'}" data-fl="${esc(t.id)}:${f}" aria-pressed="${curFloor(t.id) === f}" title="Andar padrão ${f}: um clique na célula soma +${esc(S.rewards[f])}">${f}</button>`).join('')}<button type="button" class="fall" data-fall="${esc(t.id)}" title="Somar o andar padrão para todos que ainda não fizeram" aria-label="Somar para todos que ainda não fizeram ${esc(tname(t))}">＋</button></span>`;
   function grantRun(sc, tid, cid, f) {
     const k = S.missionRewards[tid]; if (!k || !BYID[cid] || !S.rewards[f]) return;
     const [aw, al] = splitFrag(S.rewards[f]), [w, l] = splitFrag((S.items[cid] || {})[k]);
@@ -338,6 +342,41 @@
       setDone(sc, tid, cid, true); grantRun(sc, tid, cid, f); const n = rewardRuns(sc, tid, cid).length; msg = `${name}: ${f} · +${S.rewards[f]} ${lbl} em Materiais${n > 1 ? ' · ' + n + '×' : ''}`; }
     save(); renderTable();
     toast(msg, () => { S.done[sc].map = JSON.parse(snap[0]); [S.items, S.mlog] = JSON.parse(snap[1]); save(); renderTable(); });
+  }
+  // menu de contexto (botão direito / segurar): outro andar só desta vez, desfazer a última, desmarcar
+  let rwPop = null;
+  const closeRwPop = () => { document.getElementById('rwpop')?.remove(); rwPop = null; };
+  function openRwPop(cell, x, y) {
+    closeRwPop();
+    const sc = scOf(cell), tid = cell.dataset.t, cid = cell.dataset.c, lbl = rewardLabel(tid), done = isDone(sc, tid, cid), n = rewardRuns(sc, tid, cid).length;
+    const el = document.createElement('div'); el.id = 'rwpop'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Opções da missão');
+    el.innerHTML = ['2F', '3F'].map(f => `<button type="button" role="menuitem" data-rwa="go:${f}"><b class="${f === '2F' ? 'f2' : 'f3'}">+${f}</b><span>${esc(S.rewards[f])} ${lbl}</span></button>`).join('')
+      + (done ? `<hr><button type="button" role="menuitem" class="rwo" data-rwa="u:">${n ? '↶ Desfazer a última' : '↶ Desmarcar'}</button>` : '');
+    document.body.appendChild(el);
+    const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
+    rwPop = { sc, tid, cid }; el.querySelector('button').focus();
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#rwpop [data-rwa]'); if (!b || !rwPop) return; const { sc, tid, cid } = rwPop, [a, f] = b.dataset.rwa.split(':'); closeRwPop(); rwAction(sc, tid, cid, a, f); });
+  document.addEventListener('mousedown', e => { if (rwPop && !e.target.closest('#rwpop')) closeRwPop(); });
+  document.addEventListener('keydown', e => { if (rwPop && e.key === 'Escape') { closeRwPop(); e.stopPropagation(); } }, true);
+  addEventListener('resize', closeRwPop);
+  document.addEventListener('contextmenu', e => { const c = e.target.closest && e.target.closest('[data-rc]'); if (c && route === 'missoes') { e.preventDefault(); const r = c.getBoundingClientRect(); openRwPop(c, e.clientX || r.left, e.clientY || r.bottom); } });
+  // toque: segurar abre o menu (o toque curto soma o andar padrão)
+  let lpT = 0, lpFired = false;
+  document.addEventListener('pointerdown', e => { const c = e.pointerType === 'touch' && e.target.closest && e.target.closest('[data-rc]'); if (!c) return; lpFired = false; clearTimeout(lpT); lpT = setTimeout(() => { lpFired = true; const r = c.getBoundingClientRect(); openRwPop(c, r.left, r.bottom + 4); }, 500); });
+  ['pointerup', 'pointercancel', 'pointermove'].forEach(ev => document.addEventListener(ev, () => clearTimeout(lpT)));
+  // soma o andar padrão para quem ainda não fez a missão neste período
+  async function bulkReward(sc, tid) {
+    const f = curFloor(tid), lbl = rewardLabel(tid), t = S.tasks[sc].find(x => x.id === tid);
+    const who = activeChars().filter(c => !isDone(sc, tid, c.id));
+    if (!who.length) return toast('Todos já fizeram esta missão neste período.');
+    const ok = await askDialog({ title: `Somar ${f} para quem ainda não fez?`, text: `${who.length} ${who.length === 1 ? 'personagem' : 'personagens'} ainda não ${who.length === 1 ? 'fez' : 'fizeram'} ${tname(t)}. Cada um recebe +${S.rewards[f]} ${lbl} em Materiais.`, ok: `Somar ${f}` });
+    if (!ok) return;
+    const snap = [JSON.stringify(S.done[sc].map), JSON.stringify([S.items, S.mlog])];
+    for (const c of who) { for (const r of rewardRuns(sc, tid, c.id)) { delete r.ref; delete r.per; } setDone(sc, tid, c.id, true); grantRun(sc, tid, c.id, f); }
+    save(); renderTable();
+    toast(`${tname(t)}: ${f} somado em ${who.length} ${who.length === 1 ? 'personagem' : 'personagens'}`, () => { S.done[sc].map = JSON.parse(snap[0]); [S.items, S.mlog] = JSON.parse(snap[1]); save(); renderTable(); });
   }
   const portrait = id => (window.PORTRAITS || {})[id];
   function avatar(c, cls = '') {
@@ -619,19 +658,21 @@
     const head = tasks.map(t => {
       const n = all.filter(c => isDone(sc, t.id, c.id)).length, tot = all.length;
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
-      return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span><span class="cnt ${cls}">${n}/${tot}</span></div>
+      return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in">${S.missionRewards[t.id] ? `<span class="h1"><span class="tt">${esc(tname(t))}</span>${floorSeg(t)}</span>` : `<span class="tt">${esc(tname(t))}</span>`}<span class="cnt ${cls}">${n}/${tot}</span></div>
       <button class="hidecol" data-hide="${esc(t.id)}" aria-label="Ocultar coluna ${esc(tname(t))}" title="Ocultar esta coluna">${EYE_OFF}</button></th>`;
     }).join('');
-    const rbtn = (t, c, ru, d) => {
-      const lbl = rewardLabel(t.id), cnt = f => ru.filter(e => e.f === f).length;
-      return `<span class="rbt" role="group" aria-label="${esc(tname(t))} de ${esc(c.name)}">${['2F', '3F'].map(f => { const n = cnt(f); return `<button type="button" class="${n ? 'on' : ''}" data-rb="${f}" data-t="${esc(t.id)}" data-c="${c.id}" title="${n ? n + (n === 1 ? ' vez ' : ' vezes ') + f + ' neste período. Clique para somar mais uma (+' : 'Registrar ' + f + ' (+'}${esc(S.rewards[f])} ${lbl})${n ? '' : ''}" aria-label="${f} — ${esc(c.name)}, ${esc(tname(t))}${n ? ', ' + n + ' vez(es)' : ''}">${n > 1 ? n + '× ' : ''}${f}</button>`; }).join('')}<button type="button" class="rbu" data-rb="u" data-t="${esc(t.id)}" data-c="${c.id}" ${ru.length || d ? '' : 'disabled tabindex="-1" aria-hidden="true"'} title="${ru.length ? 'Desfazer a última' : 'Desmarcar'}" aria-label="${ru.length ? 'Desfazer a última' : 'Desmarcar'} — ${esc(c.name)}, ${esc(tname(t))}">↶</button></span>`;
+    const rcell = (t, c, ru, d) => {
+      const f = curFloor(t.id), asc = ru.slice().reverse(), shown = asc.slice(0, 8), more = asc.length - shown.length;
+      const cnt = x => ru.filter(e => e.f === x).length, sum = ['2F', '3F'].map(x => cnt(x) ? cnt(x) + '× ' + x : '').filter(Boolean).join(' · ');
+      const body = ru.length ? shown.map(e => `<i class="d ${e.f === '2F' ? 'f2' : 'f3'}"></i>`).join('') + (more ? `<small>+${more}</small>` : '') : d ? '<i class="d f0"></i>' : `<span class="rc0">+${f}</span>`;
+      return `<button type="button" class="rcell" data-rc data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: ${sum || (d ? 'marcada sem itens' : 'não feita')}. Enter soma ${f}; menu de contexto para outras opções" title="${sum ? sum + ' neste período. ' : d ? 'Marcada sem itens. ' : ''}Clique: +${f} (+${esc(S.rewards[f])} ${rewardLabel(t.id)}). Botão direito: outras opções">${body}</button>`;
     };
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
     const body = all.map(c => {
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
         const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id];
-        if (rw) { const ru = d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [], st = ru.length >= 2 ? 2 : (ru.length === 1 || d) ? 1 : 0; return `<td class="rwc s${st}">${rbtn(t, c, ru, d)}</td>`; }
+        if (rw) { const ru = d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [], st = ru.length >= 2 ? 2 : (ru.length === 1 || d) ? 1 : 0; return `<td class="rwc s${st}">${rcell(t, c, ru, d)}</td>`; }
         return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
@@ -691,7 +732,7 @@
 
 
   const NAMEW = 132, COLW = 112, PANEMIN = 412;   // PANEMIN: largura mínima de um painel (cabeçalho com botões)
-  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // missão com recompensa: botões 2F / 3F / ↶ com contagem
+  const colW = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52, S.missionRewards[t.id] ? 132 : 0);   // missão com recompensa: botões 2F / 3F / ↶ com contagem
   const colW0 = t => Math.max(COLW, Math.ceil(tname(t).length * 8.4) + 52);   // coluna cresce para o nome caber inteiro
 
   // ---------- Personagens: classe, nível, despertar, equipamentos, ordem ----------
@@ -1308,8 +1349,10 @@
     if (T.closest('#colsBtn')) { colsOpen = !colsOpen; renderCols(); return; }
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
-    const rb = T.closest('[data-rb]');
-    if (rb) { rwAction(scOf(rb), rb.dataset.t, rb.dataset.c, rb.dataset.rb === 'u' ? 'u' : 'go', rb.dataset.rb); return; }
+    const fl = T.closest('[data-fl]'), fall = T.closest('[data-fall]'), rc = T.closest('[data-rc]');
+    if (fl) { const [tid, f] = fl.dataset.fl.split(':'); S.floorBy[tid] = f; save(); renderTable(); return; }
+    if (fall) { bulkReward(scOf(fall), fall.dataset.fall); return; }
+    if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', curFloor(rc.dataset.t)); return; }
     const cell = T.closest('.cell');
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
     const hide = T.closest('[data-hide]');
