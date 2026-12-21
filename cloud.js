@@ -22,7 +22,7 @@
 
   let sess = null; try { sess = JSON.parse(lget(SK) || 'null'); } catch (e) { sess = null; }
   let status = sess ? 'idle' : 'off';     // off | idle | sync | ok | err | offline
-  let msg = '', sentTo = '', timer = 0, busy = false, lastOk = 0, authErr = '', amode = lget('gcpanel.pw') === '1' ? 'pass' : 'link', pwOpen = false, pwOk = '';
+  let msg = '', sentTo = '', timer = 0, busy = false, lastOk = 0, authErr = '', amode = lget('gcpanel.pw') === '1' ? 'pass' : 'link', pwOpen = false, pwOk = '', nameMsg = { t: '', ok: true };
 
   // ---------- retorno do link mágico: #access_token=...&refresh_token=... ----------
   function readHash() {
@@ -43,6 +43,7 @@
     if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' ' + t.slice(0, 160)); e.status = r.status; throw e; }
     const t = await r.text(); return t ? JSON.parse(t) : null;
   }
+  const cleanName = n => String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, 24);
   function setSess(s) { sess = s; if (s) { lset(SK, JSON.stringify(s)); lset(HB, String(now())); } else ldel(SK); }
   async function token(force) {
     if (!sess) return null;
@@ -61,7 +62,7 @@
   async function me() {
     if (sess && sess.user && sess.user.id) return sess.user;
     const u = await authed('/auth/v1/user', {});
-    setSess({ ...sess, user: { id: u.id, email: u.email } }); return sess.user;
+    setSess({ ...sess, user: { id: u.id, email: u.email, name: cleanName(u.user_metadata && u.user_metadata.name) } }); return sess.user;
   }
 
   // ---------- dados ----------
@@ -116,8 +117,14 @@
         if (e.status === 400 || e.status === 401) throw new Error('E-mail ou senha incorretos. Se você ainda não criou uma senha, entre pelo link e crie uma em Conta.');
         throw e;
       }
-      setSess({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: now() + (j.expires_in || 3600) * 1000, user: j.user ? { id: j.user.id, email: j.user.email } : null });
+      setSess({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: now() + (j.expires_in || 3600) * 1000, user: j.user ? { id: j.user.id, email: j.user.email, name: cleanName(j.user.user_metadata && j.user.user_metadata.name) } : null });
       lset('gcpanel.pw', '1'); status = 'idle'; location.reload();
+    },
+    // nome de perfil: aparece no menu ao lado da nuvem; fica na conta (user_metadata) e é copiado neste navegador
+    async setName(name) {
+      name = cleanName(name); if (!sess) return;
+      setSess({ ...sess, user: { ...(sess.user || {}), name } }); changed();
+      await authed('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { name } }) });
     },
     // cria ou troca a senha da conta (precisa estar conectado)
     async setPassword(password) {
@@ -143,7 +150,7 @@
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z"/></svg>';
   function label() {
     if (!sess) return ['Entrar', ''];
-    const mail = sess.user && sess.user.email ? sess.user.email.split('@')[0] : 'Conta';
+    const mail = (sess.user && sess.user.name) || (sess.user && sess.user.email ? sess.user.email.split('@')[0] : 'Conta');
     return [mail, { sync: 'sincronizando…', ok: 'sincronizado', err: 'falha ao sincronizar', offline: 'sem conexão', idle: 'conectado' }[status] || ''];
   }
   function renderBtn() {
@@ -156,6 +163,9 @@
       <p class="am">Conectado${u && u.email ? ' como <b>' + esc(u.email) + '</b>' : ''}. Seus dados são salvos na nuvem e aparecem em qualquer aparelho em que você entrar. Ao sair, os dados deste navegador são apagados (continuam na nuvem).</p>
       <p class="am st ${status}">${{ sync: 'Sincronizando…', ok: 'Sincronizado' + (lastOk ? ' às ' + new Date(lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''), err: msg, offline: msg, idle: 'Conectado' }[status] || ''}</p>
       <label class="avol"><input type="checkbox" data-avol ${volatile() ? 'checked' : ''}><span>Apagar os dados deste navegador ao fechar<small>Você continua conectado: ao reabrir, os dados voltam da nuvem sem novo link. Quem abrir este navegador depois entra na sua conta — em computador compartilhado, use Sair.</small></span></label>
+      <form class="aname" data-anameform><label class="al" for="aname">Nome do perfil <small>(aparece no menu, ao lado da nuvem)</small></label>
+        <div class="arow"><input id="aname" type="text" maxlength="24" autocomplete="nickname" placeholder="${esc(u && u.email ? u.email.split('@')[0] : 'Seu nome')}" value="${esc(u && u.name || '')}"><button class="btn" type="submit">Salvar</button></div>
+        <p class="am st ${nameMsg.ok ? 'ok' : 'err'}" id="anameMsg" ${nameMsg.t ? '' : 'hidden'}>${esc(nameMsg.t)}</p></form>
       ${pwOk ? `<p class="am st ok">${esc(pwOk)}</p>` : ''}
       ${pwOpen ? `<form class="apw" data-apwform autocomplete="on"><input type="text" name="username" autocomplete="username" value="${esc(u && u.email || '')}" hidden>
         <label class="al" for="apw1">Nova senha <small>(mínimo 8 caracteres)</small></label><input id="apw1" type="password" autocomplete="new-password" minlength="8" required>
@@ -181,7 +191,7 @@
   function renderDlg() { const d = $('#adlg'); if (d && d.classList.contains('open')) $('#abody').innerHTML = dlgBody(); }
   function changed() { renderBtn(); renderDlg(); }
   function openDlg() { authErr = authErr; $('#abody').innerHTML = dlgBody(); $('#adlg').classList.add('open'); setTimeout(() => $('#aemail')?.focus(), 30); }
-  function closeDlg() { $('#adlg').classList.remove('open'); authErr = ''; pwOpen = false; pwOk = ''; }
+  function closeDlg() { $('#adlg').classList.remove('open'); authErr = ''; pwOpen = false; pwOk = ''; nameMsg = { t: '', ok: true }; }
 
   function mount() {
     const side = $('.side'), spacer = $('.side .spacer'); if (!side) return;
@@ -208,6 +218,12 @@
     d.addEventListener('submit', async e => {
       e.preventDefault(); const f = e.target, btn = f.querySelector('[type=submit]');
       const show = m => { const er = f.querySelector('.am.err'); if (er) { er.textContent = m; er.hidden = false; } };
+      if (f.matches('[data-anameform]')) {
+        const v = $('#aname').value; btn.disabled = true;
+        try { await L.setName(v); nameMsg = { t: cleanName(v) ? 'Nome salvo.' : 'Nome removido: o menu mostra seu e-mail.', ok: true }; }
+        catch (err) { nameMsg = { t: 'Nome salvo só neste navegador: não deu para enviar à conta agora. Detalhe: ' + err.message, ok: false }; }
+        changed(); return;
+      }
       if (f.matches('[data-apassform]')) {
         const v = ($('#aemail').value || '').trim(), pw = $('#apass').value;
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return show('Digite um e-mail válido, por exemplo nome@exemplo.com.');

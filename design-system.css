@@ -327,3 +327,7 @@ td.rpt { position: relative; }
 .amodal .al small { font-weight: 600; opacity: .8; }
 .amodal .am a { color: var(--accent); }
 .apw { margin-top: var(--s-2); }
+.aname { margin-top: var(--s-3); }
+.aname .arow { display: flex; gap: var(--s-2); }
+.aname .arow input { flex: 1; min-width: 0; }
+.acct .at { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
