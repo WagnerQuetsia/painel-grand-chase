@@ -671,7 +671,7 @@
   function tblParts(sc) {
     const all = activeChars(), allTasks = liveTasks(sc), tasks = allTasks.filter(t => !isHidden(t.id));
     const head = tasks.map(t => {
-      const n = all.filter(c => isDone(sc, t.id, c.id)).length, tot = all.length;
+      const n = all.filter(c => S.missionRewards[t.id] ? isDone(sc, t.id, c.id) && rewardRuns(sc, t.id, c.id).length >= 2 : isDone(sc, t.id, c.id)).length, tot = all.length;   // colunas com recompensa: conta 1 só com 2+ execuções
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
       return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cnt ${cls}">${n}/${tot}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
 </th>`;
