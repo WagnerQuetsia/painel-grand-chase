@@ -660,7 +660,7 @@
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
       return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cr"><span class="cnt ${cls}">${n}/${tot}</span>${floorChip(t)}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
       ${S.missionRewards[t.id] ? `<button type="button" class="hall" data-fall="${esc(t.id)}" aria-label="Somar ${curFloor(t.id)} para todos que ainda não fizeram ${esc(tname(t))}" title="Somar ${curFloor(t.id)} (+${esc(S.rewards[curFloor(t.id)])} ${rewardLabel(t.id)}) para todos que ainda não fizeram">＋</button>` : ''}
-      <button class="hidecol" data-hide="${esc(t.id)}" aria-label="Ocultar coluna ${esc(tname(t))}" title="Ocultar esta coluna">${EYE_OFF}</button></th>`;
+</th>`;
     }).join('');
     const rcell = (t, c, ru, d) => {
       const f = curFloor(t.id), asc = ru.slice().reverse(), shown = asc.slice(0, 8), more = asc.length - shown.length;
@@ -1356,8 +1356,6 @@
     if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', curFloor(rc.dataset.t)); return; }
     const cell = T.closest('.cell');
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
-    const hide = T.closest('[data-hide]');
-    if (hide) { hideTip(); S.hidden[hide.dataset.hide] = true; save(); renderTable(); toast('Coluna oculta — reative em "Colunas"'); return; }
     const th = T.closest('th.task');
     if (th) { hideTip(); toggleColumn(th.dataset.task, scOf(th)); return; }
     const solo = T.closest('[data-solo]');

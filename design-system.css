@@ -89,7 +89,7 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 #toast { border-radius: var(--r-md); box-shadow: var(--shadow-2); }
 
 /* ---------- Ícones: traço único de 2px ---------- */
-.xbtn svg, .hidecol svg, .ifg svg, .nav svg { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.xbtn svg, .ifg svg, .nav svg { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Movimento reduzido ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -132,7 +132,6 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
   th:first-child, td.name { position: sticky; left: 0; z-index: 2; background: var(--panel); box-shadow: 1px 0 0 var(--line); }
   thead th:first-child { z-index: 4; }
   .cell, .cell.todo, .cell.done { width: 44px; height: 44px; }
-  .hidecol { opacity: 1; }
 
   /* Materiais */
   .itcard { width: 100% !important; overflow-x: auto; }
@@ -169,7 +168,6 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 @media (max-width: 760px) {
   .tbody .fin, .fin, .icfg { min-height: 44px; height: 44px; }
   .nm { min-height: 44px; display: inline-flex; align-items: center; }
-  .hidecol { display: none; }   /* no toque, as colunas se ocultam pelo menu "Colunas" */
   .who { gap: var(--s-2); }
 }
 @media (max-width: 760px) { .who .nm { flex: 1; text-align: left; min-width: 0; } }
