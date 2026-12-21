@@ -306,21 +306,16 @@ td.rpt { position: relative; }
 .rpf { display: inline-flex; align-items: baseline; gap: 2px; padding: 1px var(--s-2); border-radius: 999px; background: var(--ok-bg); line-height: 16px; }
 .rpf i { font-style: normal; opacity: .85; }
 td.rpt { white-space: nowrap; }
-#rwpop { position: fixed; z-index: 60; min-width: 220px; padding: var(--s-2); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); display: grid; gap: var(--s-1); }
-#rwpop .rwh { display: flex; align-items: baseline; gap: var(--s-2); padding: var(--s-1) var(--s-2) var(--s-2); border-bottom: 1px solid var(--line); }
-#rwpop .rwh b { color: var(--accent); font-size: var(--fs-sm); }
-#rwpop .rwh span { color: var(--muted); font-size: var(--fs-xs); font-weight: 700; flex: 1; }
-#rwpop .rwh em { font-style: normal; font-weight: 800; font-size: var(--fs-xs); color: var(--ok); }
-#rwpop .rwq { padding: var(--s-1) var(--s-2) 0; font-size: var(--fs-xs); font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-#rwpop hr { border: 0; border-top: 1px solid var(--line); margin: var(--s-1) 0; }
-#rwpop button { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--h-md); padding: 0 var(--s-3); border-radius: var(--r-md); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 700 var(--fs-sm)/1 inherit; text-align: left; cursor: pointer; transition: background var(--ease), border-color var(--ease); }
-#rwpop button b { font-size: var(--fs-md); font-weight: 800; min-width: 28px; }
-#rwpop button span { color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
-#rwpop button:hover, #rwpop button:focus-visible { background: var(--panel2); border-color: var(--accent); }
-#rwpop button:focus-visible { box-shadow: var(--ring); outline: 0; }
-#rwpop .rwo { border-color: transparent; background: none; color: var(--muted); font-weight: 600; }
-#rwpop .rwo.bad:hover { color: var(--bad); border-color: var(--bad); }
-@media (pointer: coarse) { #rwpop button { min-height: 48px; } }
+/* botões 2F / 3F dentro da célula (aparecem ao passar o mouse; sempre visíveis no toque) */
+td.rwc { position: relative; }
+.rbt { position: absolute; left: calc(var(--s-5) + 34px); top: 50%; transform: translateY(-50%); display: flex; gap: var(--s-1); opacity: 0; transition: opacity var(--ease); }
+td.rwc:hover .rbt, .rbt:focus-within { opacity: 1; }
+td.rwc:hover .rpn, td.rwc:focus-within .rpn { opacity: 0; }
+.rbt button { min-width: 36px; height: 24px; padding: 0 var(--s-2); border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 800 12px/1 inherit; cursor: pointer; transition: background var(--ease), color var(--ease), border-color var(--ease); }
+.rbt button:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.rbt button:focus-visible { box-shadow: var(--ring); outline: 0; }
+.rbt .rbu { min-width: 28px; color: var(--muted); }
+@media (pointer: coarse) { .rbt { position: static; transform: none; opacity: 1; display: inline-flex; margin-left: var(--s-2); vertical-align: middle; } .rbt button { height: 32px; min-width: 40px; } td.rwc:hover .rpn { opacity: 1; } }
 
 /* conta: entrar com senha */
 .amodes { display: flex; gap: var(--s-1); padding: var(--s-1); margin: var(--s-3) 0 var(--s-2); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); }

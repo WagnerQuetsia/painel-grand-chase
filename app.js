@@ -324,41 +324,17 @@
     let n = 0; for (const r of runs) if (undoReward(r.ts)) n++;
     if (n) toast(`${BYID[cid].name}: ${n > 1 ? n + ' recompensas devolvidas' : 'recompensa devolvida'} (${rewardLabel(tid)})`);
   }
-  // pergunta o andar na própria célula: 2F / 3F, repetir, remover repetição ou desmarcar
-  let rwPop = null;
-  const closeRwPop = () => { document.getElementById('rwpop')?.remove(); rwPop = null; };
-  function openRwPop(cell) {
-    const same = rwPop && rwPop.cell === cell.dataset.c && rwPop.tid === cell.dataset.t && rwPop.sc === scOf(cell);
-    closeRwPop(); if (same) return;
-    const sc = scOf(cell), tid = cell.dataset.t, cid = cell.dataset.c, t = S.tasks[sc].find(x => x.id === tid), lbl = rewardLabel(tid);
-    const done = isDone(sc, tid, cid), n = rewardRuns(sc, tid, cid).length;
-    const opt = (a, f) => `<button type="button" role="menuitem" data-rwa="${a}:${f}"><b>${f}</b><span>+${esc(S.rewards[f])} ${lbl}</span></button>`;
-    const el = document.createElement('div'); el.id = 'rwpop'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Registrar missão');
-    el.innerHTML = `<div class="rwh"><b>${esc(tname(t))}</b><span>${esc(BYID[cid].name)}</span>${n ? `<em>${n}×</em>` : ''}</div>`
-      + (done ? `<div class="rwq">Repetiu a missão?</div>${opt('add', '2F')}${opt('add', '3F')}${n ? '<button type="button" role="menuitem" class="rwo" data-rwa="sub:">Remover a última repetição</button>' : ''}<hr><button type="button" role="menuitem" class="rwo bad" data-rwa="unmark:">Desmarcar${n ? ' e devolver os itens' : ''}</button>`
-        : `<div class="rwq">Qual andar você fez?</div>${opt('done', '2F')}${opt('done', '3F')}<hr><button type="button" role="menuitem" class="rwo" data-rwa="mark:">Só marcar, sem itens</button>`);
-    document.body.appendChild(el);
-    const r = cell.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-    el.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
-    rwPop = { sc, tid, cell: cid }; el.querySelector('button').focus();
-  }
-  function rwAction(a, f) {
-    if (!rwPop) return; const { sc, tid, cell: cid } = rwPop, name = BYID[cid].name, lbl = rewardLabel(tid);
+  // botões 2F / 3F dentro da própria célula: 2F e 3F registram a missão (ou mais uma repetição); ↶ devolve a última
+  function rwAction(sc, tid, cid, a, f) {
+    const name = BYID[cid].name, lbl = rewardLabel(tid), done = isDone(sc, tid, cid);
     const snap = [JSON.stringify(S.done[sc].map), JSON.stringify([S.items, S.mlog])];
     let msg = '';
-    if (a === 'done') { setDone(sc, tid, cid, true); grantRun(sc, tid, cid, f); msg = `${name}: ${f} concluído · +${S.rewards[f]} ${lbl} em Materiais`; }
-    else if (a === 'mark') { setDone(sc, tid, cid, true); msg = `${name}: marcado, sem itens`; }
-    else if (a === 'add') { grantRun(sc, tid, cid, f); msg = `${name}: mais uma vez (${f}) · +${S.rewards[f]} ${lbl} · ${rewardRuns(sc, tid, cid).length}×`; }
-    else if (a === 'sub') { const r = rewardRuns(sc, tid, cid); if (r.length && undoReward(r[0].ts)) msg = `${name}: última repetição devolvida`; else msg = 'Não deu para devolver: os fragmentos já foram usados ou editados.'; }
-    else if (a === 'unmark') { setDone(sc, tid, cid, false); msg = `${name}: desmarcado`; }
-    closeRwPop(); save(); renderTable();
+    if (a === 'u') { const r = rewardRuns(sc, tid, cid); if (r.length && undoReward(r[0].ts)) msg = `${name}: última repetição (${r[0].f}) devolvida`; else return toast('Não deu para devolver: os fragmentos já foram usados ou editados.'); }
+    else if (!done) { setDone(sc, tid, cid, true); grantRun(sc, tid, cid, f); msg = `${name}: ${f} concluído · +${S.rewards[f]} ${lbl} em Materiais`; }
+    else { grantRun(sc, tid, cid, f); msg = `${name}: mais uma vez (${f}) · +${S.rewards[f]} ${lbl} · ${rewardRuns(sc, tid, cid).length}×`; }
+    save(); renderTable();
     toast(msg, () => { S.done[sc].map = JSON.parse(snap[0]); [S.items, S.mlog] = JSON.parse(snap[1]); save(); renderTable(); });
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#rwpop [data-rwa]'); if (b) { const [a, f] = b.dataset.rwa.split(':'); rwAction(a, f); } });
-  document.addEventListener('mousedown', e => { if (rwPop && !e.target.closest('#rwpop') && !e.target.closest('.cell')) closeRwPop(); });
-  document.addEventListener('keydown', e => { if (rwPop && e.key === 'Escape') { closeRwPop(); e.stopPropagation(); } }, true);
-  addEventListener('resize', closeRwPop);
   const portrait = id => (window.PORTRAITS || {})[id];
   function avatar(c, cls = '') {
     const p = portrait(c.id);
@@ -642,6 +618,7 @@
       return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span><span class="cnt ${cls}">${n}/${tot}</span></div>
       <button class="hidecol" data-hide="${esc(t.id)}" aria-label="Ocultar coluna ${esc(tname(t))}" title="Ocultar esta coluna">${EYE_OFF}</button></th>`;
     }).join('');
+    const rbtn = (sc, t, c, ru) => `<span class="rbt" role="group" aria-label="Registrar ${esc(tname(t))} de ${esc(c.name)}">${['2F', '3F'].map(f => `<button type="button" data-rb="${f}" data-t="${esc(t.id)}" data-c="${c.id}" title="${f}: +${esc(S.rewards[f])} ${rewardLabel(t.id)}${ru.length ? ' (mais uma vez)' : ''}" aria-label="${f} — ${esc(c.name)}, ${esc(tname(t))}">${f}</button>`).join('')}${ru.length ? `<button type="button" data-rb="u" data-t="${esc(t.id)}" data-c="${c.id}" class="rbu" title="Devolver a última repetição" aria-label="Devolver a última repetição de ${esc(c.name)}">↶</button>` : ''}</span>`;
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
     const body = all.map(c => {
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
@@ -649,7 +626,7 @@
         const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id], ru = rw && d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [];
         const fl = f => { const n = ru.filter(e => e.f === f).length; return n ? `<span class="rpf">${n > 1 ? `<i>${n}×</i>` : ''}${f}</span>` : ''; };
         const extra = ru.length ? `<span class="rpn" title="${['2F', '3F'].map(f => { const n = ru.filter(e => e.f === f).length; return n ? n + (n === 1 ? ' vez ' : ' vezes ') + f : ''; }).filter(Boolean).join(' · ')} neste período">${fl('2F')}${fl('3F')}</span>` : '';
-        return `<td class="${rw ? 'rwc' : ''}${ru.length ? ' rpt' : ''}"><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button>${extra}</td>`;
+        return `<td class="${rw ? 'rwc' : ''}${ru.length ? ' rpt' : ''}"><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button>${rw ? rbtn(sc, t, c, ru) : ''}${extra}</td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
         ${avatar(c)}<button class="nm" data-row="${c.id}" title="Marcar/desmarcar todas as missões de ${esc(c.name)}">${esc(c.name)}</button></div></td>${cells}</tr>`;
@@ -1325,8 +1302,9 @@
     if (T.closest('#colsBtn')) { colsOpen = !colsOpen; renderCols(); return; }
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
+    const rb = T.closest('[data-rb]');
+    if (rb) { rwAction(scOf(rb), rb.dataset.t, rb.dataset.c, rb.dataset.rb === 'u' ? 'u' : 'go', rb.dataset.rb); return; }
     const cell = T.closest('.cell');
-    if (cell && S.missionRewards[cell.dataset.t]) { openRwPop(cell); return; }
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
     const hide = T.closest('[data-hide]');
     if (hide) { hideTip(); S.hidden[hide.dataset.hide] = true; save(); renderTable(); toast('Coluna oculta — reative em "Colunas"'); return; }
