@@ -659,7 +659,6 @@
       const n = all.filter(c => isDone(sc, t.id, c.id)).length, tot = all.length;
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
       return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cr"><span class="cnt ${cls}">${n}/${tot}</span>${floorChip(t)}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
-      ${S.missionRewards[t.id] ? `<button type="button" class="hall" data-fall="${esc(t.id)}" aria-label="Somar ${curFloor(t.id)} para todos que ainda não fizeram ${esc(tname(t))}" title="Somar ${curFloor(t.id)} (+${esc(S.rewards[curFloor(t.id)])} ${rewardLabel(t.id)}) para todos que ainda não fizeram">＋</button>` : ''}
 </th>`;
     }).join('');
     const rcell = (t, c, ru, d) => {
@@ -1350,9 +1349,8 @@
     if (T.closest('#colsBtn')) { colsOpen = !colsOpen; renderCols(); return; }
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
-    const flc = T.closest('[data-flc]'), fall = T.closest('[data-fall]'), rc = T.closest('[data-rc]');
+    const flc = T.closest('[data-flc]'), rc = T.closest('[data-rc]');
     if (flc) { const tid = flc.dataset.flc; S.floorBy[tid] = curFloor(tid) === '2F' ? '3F' : '2F'; save(); renderTable(); return; }
-    if (fall) { bulkReward(scOf(fall), fall.dataset.fall); return; }
     if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', curFloor(rc.dataset.t)); return; }
     const cell = T.closest('.cell');
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
@@ -1514,6 +1512,7 @@
   function toggleColumn(tid, sc = scope) {
     const all = activeChars(), allDone = all.every(c => isDone(sc, tid, c.id)), name = S.tasks[sc].find(t => t.id === tid)?.name || '';
     const per = sc === 'weekly' ? 'semanal' : 'diária';
+    if (S.missionRewards[tid] && !allDone) return bulkReward(sc, tid);   // colunas com recompensa: preenche com o andar padrão
     askDialog({ title: allDone ? `Desmarcar «${name}»?` : `Marcar «${name}»?`, text: allDone ? `Isso desmarca a missão ${per} «${name}» de todos os personagens.\n\nVocê poderá desfazer logo em seguida.` : `Isso marca a missão ${per} «${name}» como concluída para todos os personagens.\n\nVocê poderá desfazer logo em seguida.`, ok: allDone ? 'Desmarcar todos' : 'Marcar todos', danger: allDone })
       .then(ok => { if (ok) withUndo(`${name}: ${allDone ? 'coluna desmarcada' : 'todos marcados'}`, () => all.forEach(c => setDone(sc, tid, c.id, !allDone)), sc); });
   }

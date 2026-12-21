@@ -315,17 +315,13 @@ td.s1 .rcell { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 td.s2 .rcell { background: var(--ok-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 55%, transparent); }
 td.s1 .rcell:hover, td.s2 .rcell:hover { filter: brightness(1.2); }
 @media (pointer: coarse) { .rcell { height: 36px; min-width: 72px; } .rcell .rc0 { opacity: .6; } }
-/* cabeçalho das missões do Vazio: igual às outras colunas + chip do andar padrão; ＋ todos só no hover */
+/* cabeçalho das missões do Vazio: igual às outras colunas + chip do andar padrão; clique no nome preenche/desmarca a coluna */
 .th-in .cr { display: inline-flex; align-items: center; gap: var(--s-1); }
 .fchip { padding: 0 6px; height: 18px; border: 0; border-radius: 999px; background: color-mix(in srgb, currentColor 16%, transparent); font: 800 11px/18px inherit; cursor: pointer; }
 .fchip.f2 { color: #6cb6ff; } .fchip.f3 { color: #ffd166; }
 .fchip:hover { background: color-mix(in srgb, currentColor 30%, transparent); }
-.fchip:focus-visible, .hall:focus-visible { box-shadow: var(--ring); outline: 0; }
-th.task .hall { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: 800 14px/1 inherit; cursor: pointer; opacity: 0; transition: opacity var(--ease), color var(--ease); }
-th.task:hover .hall, th.task .hall:focus-visible { opacity: 1; }
-th.task .hall:hover { color: var(--accent); background: var(--panel2); }
-@media (pointer: coarse) { th.task .hall { opacity: 1; } }
-/* menu de contexto */
+.fchip:focus-visible { box-shadow: var(--ring); outline: 0; }
+@media (pointer: coarse) { /* menu de contexto */
 #rwpop { position: fixed; z-index: 70; min-width: 180px; padding: var(--s-1); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); display: grid; gap: 2px; }
 #rwpop button { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--h-sm); padding: 0 var(--s-3); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 700 var(--fs-sm)/1 inherit; text-align: left; cursor: pointer; }
 #rwpop button b { font-weight: 800; min-width: 34px; } #rwpop button b.f2 { color: #6cb6ff; } #rwpop button b.f3 { color: #ffd166; }
