@@ -662,10 +662,9 @@
 </th>`;
     }).join('');
     const rcell = (t, c, ru, d) => {
-      const f = curFloor(t.id), asc = ru.slice().reverse(), shown = asc.slice(0, 8), more = asc.length - shown.length;
       const cnt = x => ru.filter(e => e.f === x).length, sum = ['2F', '3F'].map(x => cnt(x) ? cnt(x) + '× ' + x : '').filter(Boolean).join(' · ');
-      const body = ru.length ? shown.map(e => `<i class="d ${e.f === '2F' ? 'f2' : 'f3'}"></i>`).join('') + (more ? `<small>+${more}</small>` : '') : d ? '<i class="d f0"></i>' : `<span class="rc0">+${f}</span>`;
-      return `<button type="button" class="rcell" data-rc data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: ${sum || (d ? 'marcada sem itens' : 'não feita')}. Enter soma ${f}; menu de contexto para outras opções" title="${sum ? sum + ' neste período. ' : d ? 'Marcada sem itens. ' : ''}Clique: +${f} (+${esc(S.rewards[f])} ${rewardLabel(t.id)}). Botão direito: outras opções">${body}</button>`;
+      const sign = x => { const n = cnt(x); return `<button type="button" class="rf ${x === '2F' ? 'f2' : 'f3'}${n ? ' on' : ''}" data-rc data-f="${x}" data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: somar ${x} (${n} feita${n === 1 ? '' : 's'})" title="${x}: ${n}× neste período. Clique: +${x} (+${esc(S.rewards[x])} ${rewardLabel(t.id)}). Botão direito: desfazer">${x}${n > 1 ? `<sup>${n}</sup>` : ''}</button>`; };
+      return `<span class="rcell${d && !ru.length ? ' nofl' : ''}" title="${sum ? sum + ' neste período' : d ? 'Marcada sem itens' : ''}">${sign('2F')}${sign('3F')}</span>`;
     };
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
     const body = all.map(c => {
@@ -1351,7 +1350,7 @@
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
     const flc = T.closest('[data-flc]'), rc = T.closest('[data-rc]');
     if (flc) { const tid = flc.dataset.flc; S.floorBy[tid] = curFloor(tid) === '2F' ? '3F' : '2F'; save(); renderTable(); return; }
-    if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', curFloor(rc.dataset.t)); return; }
+    if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', rc.dataset.f || curFloor(rc.dataset.t)); return; }
     const cell = T.closest('.cell');
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
     const th = T.closest('th.task');

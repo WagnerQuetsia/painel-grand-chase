@@ -302,20 +302,21 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 
 /* missões do Vazio: célula única (clique = andar padrão), pontos por execução; cinza vazio · âmbar 1× · verde 2×+ */
 td.rwc { position: relative; }
-.rcell { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 40px; height: 22px; padding: 0 var(--s-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: 800 12px/1 inherit; cursor: pointer; transition: background var(--ease), box-shadow var(--ease); }
-.rcell:hover { background: var(--panel2); }
-.rcell:focus-visible { box-shadow: var(--ring); outline: 0; }
-.rcell:active { transform: scale(.96); }
-.rcell .rc0 { opacity: 0; transition: opacity var(--ease); }
-.rcell:hover .rc0, .rcell:focus-visible .rc0 { opacity: 1; }
-.rcell .d { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-.d.f2 { background: #6cb6ff; } .d.f3 { background: #ffd166; } .d.f0 { background: var(--muted); }
-.rcell small { font-size: 11px; font-weight: 800; }
-td.s1 .rcell, td.s2 .rcell { border-radius: 0; }
-td.s1 .rcell { box-shadow: inset 0 -2px 0 var(--warn); }
-td.s2 .rcell { box-shadow: inset 0 -2px 0 var(--ok); }
-td.s1 .rcell:hover, td.s2 .rcell:hover { filter: brightness(1.2); background: var(--panel2); }
-@media (pointer: coarse) { .rcell { height: 34px; min-width: 56px; } .rcell .rc0 { opacity: .6; } }
+.rcell { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); height: 24px; }
+.rf { position: relative; padding: 2px 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: 800 12px/1 inherit; cursor: pointer; opacity: 0; transition: opacity var(--ease), color var(--ease); }
+.rf sup { font-size: 10px; font-weight: 800; margin-left: 1px; }
+td.rwc:hover .rf, .rf:focus-visible { opacity: .55; }
+td.s1 .rf, td.s2 .rf { opacity: .35; }
+td.s1:hover .rf, td.s2:hover .rf { opacity: .6; }
+td.rwc .rf.on, td.rwc:hover .rf.on { opacity: 1; }
+td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
+.rf:hover { opacity: 1 !important; background: var(--panel2); color: var(--text); }
+.rf.on:hover.f2 { color: #6cb6ff; } .rf.on:hover.f3 { color: #ffd166; }
+.rf:focus-visible { box-shadow: var(--ring); outline: 0; }
+.rf:active { transform: scale(.92); }
+.rcell.nofl::before { content: "✓"; color: var(--muted); font-weight: 800; font-size: 12px; }
+@media (pointer: coarse) { .rf { opacity: .55; min-width: 36px; min-height: 34px; } td.s1 .rf, td.s2 .rf { opacity: .45; } .rf.on { opacity: 1; } }
+
 /* cabeçalho das missões do Vazio: igual às outras colunas + chip do andar padrão; clique no nome preenche/desmarca a coluna */
 .th-in .cr { display: inline-flex; align-items: center; gap: var(--s-1); }
 .fchip { padding: 0 6px; height: 18px; border: 0; border-radius: 999px; background: color-mix(in srgb, currentColor 16%, transparent); font: 800 11px/18px inherit; cursor: pointer; }
