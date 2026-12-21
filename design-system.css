@@ -236,9 +236,14 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .rwl select { width: auto; min-height: var(--h-sm); max-width: 160px; }
 .rwd .btn[data-rw] { min-width: 48px; font-weight: 800; }
 .rwd .btn b { color: var(--accent); }
-.ttab { max-width: 860px; }
-.ttab .trow { grid-template-columns: minmax(104px, 1fr) minmax(166px, 1.5fr) minmax(166px, 1.5fr) 76px; }
-.irw { display: flex; gap: var(--s-1); justify-content: flex-end; min-width: 0; }
+.ttab { max-width: 940px; }
+.ttab .trow { grid-template-columns: minmax(104px, 1fr) minmax(230px, 1.7fr) minmax(230px, 1.7fr); }
+.tbody .icell { grid-template-columns: 72px minmax(58px, auto) 26px auto; }
+.irw { display: flex; gap: var(--s-1); justify-content: flex-end; min-width: 0; margin-left: var(--s-1); }
+.rwg { display: inline-flex; align-items: center; gap: var(--s-1); padding-left: var(--s-2); }
+.rwg img { width: 20px; height: 20px; border-radius: var(--r-sm); }
+.rwn { font-size: var(--fs-xs); font-weight: 800; color: var(--muted); margin-right: var(--s-1); }
+.rwg + .rwg { margin-left: var(--s-2); border-left: 1px solid var(--line); }
 .rwb { min-width: 30px; height: clamp(18px, 3.2vh, 24px); padding: 0 var(--s-1); border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 800 11px/1 inherit; cursor: pointer; transition: background var(--ease), color var(--ease), border-color var(--ease); }
 .rwb:hover { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .rwb:active { transform: translateY(1px); }
@@ -254,4 +259,4 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .htab .ich { width: auto; }
 .hadd { color: var(--ok); font-weight: 800; }
 .hwarn { color: var(--warn); }
-@media (max-width: 760px) { .ifb .rwd { margin-left: 0; width: 100%; } .ttab .trow { grid-template-columns: minmax(90px, 1fr) minmax(150px, 1.4fr) minmax(150px, 1.4fr) 80px; } .rwb { height: 32px; min-width: 36px; } }
+@media (max-width: 760px) { .ifb .rwd { margin-left: 0; width: 100%; } .ttab .trow { grid-template-columns: minmax(90px, 1fr) minmax(210px, 1.4fr) minmax(210px, 1.4fr); } .rwb { height: 32px; min-width: 36px; } }
