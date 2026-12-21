@@ -314,7 +314,7 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 .rf.on:hover.f2 { color: #6cb6ff; } .rf.on:hover.f3 { color: #ffd166; }
 .rf:focus-visible { box-shadow: var(--ring); outline: 0; }
 .rf:active { transform: scale(.92); }
-.rcell.nofl::before { content: "✓"; color: var(--muted); font-weight: 800; font-size: 12px; }
+.rcell.nofl::before { content: "✓"; color: var(--ok); font-weight: 800; font-size: 12px; }
 @media (pointer: coarse) { .rf { opacity: .55; min-width: 36px; min-height: 34px; } td.s1 .rf, td.s2 .rf { opacity: .45; } .rf.on { opacity: 1; } }
 
 /* clique no nome da coluna V abre o menu de ação em massa */
@@ -357,3 +357,5 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 @media (max-width: 760px) {
   #toast, .itoast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }
 }
+
+#rwpop button b.f0 { color: var(--ok); }

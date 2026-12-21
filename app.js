@@ -352,11 +352,19 @@
     const sc = scOf(th), tid = th.dataset.task, lbl = rewardLabel(tid), any = activeChars().some(c => isDone(sc, tid, c.id));
     const el = document.createElement('div'); el.id = 'rwpop'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Coluna inteira');
     el.innerHTML = '<div class="rwh">Quem ainda não fez</div>' + ['2F', '3F'].map(f => `<button type="button" role="menuitem" data-rwa="all:${f}"><b class="${f === '2F' ? 'f2' : 'f3'}">+${f}</b><span>${esc(S.rewards[f])} ${lbl}</span></button>`).join('')
-      + (any ? '<hr><button type="button" role="menuitem" class="rwo" data-rwa="clr:">Desmarcar todos</button>' : '');
+      + '<hr><button type="button" role="menuitem" data-rwa="mark:" title="Marca como concluída sem somar itens em Materiais"><b class="f0">✓</b><span>Só marcar, sem itens</span></button>'
+      + (any ? '<button type="button" role="menuitem" class="rwo" data-rwa="clr:">Desmarcar todos</button>' : '');
     document.body.appendChild(el);
     const w = el.offsetWidth, h = el.offsetHeight;
     el.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
     rwPop = { sc, tid, col: true }; el.querySelector('button').focus();
+  }
+  // marca como concluída para quem ainda não fez, sem mexer nos itens de Materiais
+  function markColumn(sc, tid) {
+    const t = S.tasks[sc].find(x => x.id === tid), who = activeChars().filter(c => !isDone(sc, tid, c.id));
+    if (!who.length) return toast('Todos já estão marcados neste período.');
+    askDialog({ title: `Só marcar «${tname(t)}»?`, text: `${who.length} ${who.length === 1 ? 'personagem' : 'personagens'} ${who.length === 1 ? 'será marcado' : 'serão marcados'} como concluído, sem somar itens em Materiais.`, ok: 'Marcar sem itens' })
+      .then(ok => { if (ok) withUndo(`${tname(t)}: ${who.length} marcados sem itens`, () => who.forEach(c => setDone(sc, tid, c.id, true)), sc); });
   }
   function unmarkColumn(sc, tid) {
     const t = S.tasks[sc].find(x => x.id === tid), all = activeChars();
@@ -374,7 +382,7 @@
     el.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
     rwPop = { sc, tid, cid }; el.querySelector('button').focus();
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#rwpop [data-rwa]'); if (!b || !rwPop) return; const { sc, tid, cid, col } = rwPop, [a, f] = b.dataset.rwa.split(':'); closeRwPop(); if (col) { if (a === 'all') bulkReward(sc, tid, f); else unmarkColumn(sc, tid); return; } rwAction(sc, tid, cid, a, f); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#rwpop [data-rwa]'); if (!b || !rwPop) return; const { sc, tid, cid, col } = rwPop, [a, f] = b.dataset.rwa.split(':'); closeRwPop(); if (col) { if (a === 'all') bulkReward(sc, tid, f); else if (a === 'mark') markColumn(sc, tid); else unmarkColumn(sc, tid); return; } rwAction(sc, tid, cid, a, f); });
   document.addEventListener('mousedown', e => { if (rwPop && !e.target.closest('#rwpop')) closeRwPop(); });
   document.addEventListener('keydown', e => { if (rwPop && e.key === 'Escape') { closeRwPop(); e.stopPropagation(); } }, true);
   addEventListener('resize', closeRwPop);
@@ -673,7 +681,7 @@
   function tblParts(sc) {
     const all = activeChars(), allTasks = liveTasks(sc), tasks = allTasks.filter(t => !isHidden(t.id));
     const head = tasks.map(t => {
-      const n = all.filter(c => S.missionRewards[t.id] ? isDone(sc, t.id, c.id) && rewardRuns(sc, t.id, c.id).length >= 2 : isDone(sc, t.id, c.id)).length, tot = all.length;   // colunas com recompensa: conta 1 só com 2+ execuções
+      const n = all.filter(c => S.missionRewards[t.id] ? isDone(sc, t.id, c.id) && rewardRuns(sc, t.id, c.id).length !== 1 : isDone(sc, t.id, c.id)).length, tot = all.length;   // colunas com recompensa: conta 1 com 2+ execuções, ou marcada sem itens (concluída antes de existir o registro)
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
       return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cnt ${cls}">${n}/${tot}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
 </th>`;
@@ -688,7 +696,7 @@
       const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
         const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id];
-        if (rw) { const ru = d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [], st = ru.length >= 2 ? 2 : (ru.length === 1 || d) ? 1 : 0; return `<td class="rwc s${st}">${rcell(t, c, ru, d)}</td>`; }
+        if (rw) { const ru = d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [], st = ru.length >= 2 || (d && !ru.length) ? 2 : ru.length === 1 ? 1 : 0; return `<td class="rwc s${st}">${rcell(t, c, ru, d)}</td>`; }
         return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
