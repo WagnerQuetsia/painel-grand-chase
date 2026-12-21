@@ -57,6 +57,7 @@
     items: {},                           // fragmentos: { [charId]: { arm: '5,86', acc: '' } }
     itemCfg: { arm: { per: 2, need: 40 }, acc: { per: 2, need: 40 } },
     rewards: { '2F': '2,4', '3F': '2,6' },   // recompensa por clique (prontos,soltos), somada em Unificado e Apocalipse
+    missionRewards: { vr: 'arm:3F', v4: 'acc:3F' },   // missão concluída → fragmento:recompensa (V1-V3 = Unificado, V4 = Apocalipse)
     mlog: [],                            // histórico: [{ ts, id, f, add }], mais recente primeiro
   });
 
@@ -225,7 +226,8 @@
       if (sc === 'weekly' && (+s.v || 1) < 2 && d.tasks.weekly.map(t => t.name).join('|') === "Void Invasion|Void Apocalypse|Abyssal Path|Wizard's Lab")
         d.tasks.weekly = DEFAULTS().tasks.weekly;
       if (s.rewards && typeof s.rewards === 'object') for (const f of ['2F', '3F']) { const t = cleanFrag(s.rewards[f]); if (t) d.rewards[f] = t; }
-      if (Array.isArray(s.mlog)) d.mlog = s.mlog.filter(e => e && d.chars[e.id] && (e.f === '2F' || e.f === '3F') && Number.isFinite(+e.ts)).slice(0, MLOG_MAX).map(e => ({ ts: +e.ts, id: e.id, f: e.f, k: e.k === 'arm' || e.k === 'acc' ? e.k : 'both', add: cleanFrag(e.add) || '0,0' }));
+      if (s.missionRewards && typeof s.missionRewards === 'object') { d.missionRewards = {}; for (const tid in s.missionRewards) if (/^[\w-]{1,24}$/.test(tid) && /^((arm|acc):(2F|3F))?$/.test(s.missionRewards[tid])) d.missionRewards[tid] = s.missionRewards[tid]; }
+      if (Array.isArray(s.mlog)) d.mlog = s.mlog.filter(e => e && d.chars[e.id] && (e.f === '2F' || e.f === '3F') && Number.isFinite(+e.ts)).slice(0, MLOG_MAX).map(e => ({ ts: +e.ts, id: e.id, f: e.f, k: e.k === 'arm' || e.k === 'acc' ? e.k : 'both', add: cleanFrag(e.add) || '0,0', ref: typeof e.ref === 'string' ? e.ref.slice(0, 60) : undefined, per: e.per != null && Number.isFinite(+e.per) ? +e.per : undefined }));
       if (s.items && typeof s.items === 'object') for (const id in d.chars) if (s.items[id]) for (const k of ['arm', 'acc']) { const t = cleanFrag(s.items[id][k]); if (t) (d.items[id] = d.items[id] || {})[k] = t; }
       if (s.itemHide && typeof s.itemHide === 'object') for (const id in d.chars) if (s.itemHide[id]) d.itemHide[id] = true;
       if (s.itemCfg) for (const k of ['arm', 'acc']) if (s.itemCfg[k]) { d.itemCfg[k].per = clamp(Math.round(+s.itemCfg[k].per) || 2, 1, 999); d.itemCfg[k].need = clamp(Math.round(+s.itemCfg[k].need) || 40, 1, 9999); }
@@ -303,8 +305,23 @@
   const isDone = (sc, tid, cid) => (S.done[sc].map[tid] || []).includes(cid);
   function setDone(sc, tid, cid, v) {
     const a = new Set(S.done[sc].map[tid] || []);
+    const had = a.has(cid);
     v ? a.add(cid) : a.delete(cid);
     S.done[sc].map[tid] = [...a];
+    if (v !== had) missionReward(sc, tid, cid, v);
+  }
+  // concluir uma missão do Vazio entrega os fragmentos em Materiais; desmarcar devolve (uma vez por período)
+  function missionReward(sc, tid, cid, on) {
+    const cfg = S.missionRewards[tid]; if (!cfg || !BYID[cid]) return;
+    const [k, f] = cfg.split(':'), ref = `${sc}:${tid}:${cid}`, per = S.done[sc].key, lbl = ITEM_COLS.find(c => c.k === k).short;
+    const hit = S.mlog.find(e => e.ref === ref && e.per === per);
+    if (on) {
+      if (hit) return;   // já recebeu neste período (ex.: desmarcou tudo e marcou de novo)
+      const [aw, al] = splitFrag(S.rewards[f]), [w, l] = splitFrag((S.items[cid] || {})[k]);
+      (S.items[cid] = S.items[cid] || {})[k] = fragStr(w + aw, l + al);
+      S.mlog.unshift({ ts: Math.max(Date.now(), (S.mlog[0]?.ts || 0) + 1), id: cid, f, k, add: S.rewards[f], ref, per }); S.mlog.length = Math.min(S.mlog.length, MLOG_MAX);
+      toast(`${BYID[cid].name}: +${S.rewards[f]} ${lbl} em Materiais (${f})`);
+    } else if (hit && undoReward(hit.ts)) toast(`${BYID[cid].name}: recompensa de ${lbl} devolvida`);
   }
   const portrait = id => (window.PORTRAITS || {})[id];
   function avatar(c, cls = '') {
@@ -402,7 +419,7 @@
       <div class="ifb">
         <div class="colswrap"><button class="btn small" id="ipmBtn" data-ipm aria-haspopup="true" aria-expanded="${IV.menu}">Personagens <b>${shown}/${S.order.length}</b></button>
           <div class="colsmenu ipmenu${IV.menu ? ' open' : ''}" id="ipm" role="group" aria-label="Personagens na lista"><div class="mh">Personagens na lista <span class="ipact"><button data-ipall="1">Todos</button><button data-ipall="0">Nenhum</button></span></div><div class="ipgrid">${S.order.map(id => `<label class="ipk"><input type="checkbox" data-ipc="${id}" ${S.itemHide[id] ? '' : 'checked'}>${avatar(BYID[id])}<span>${esc(BYID[id].name)}</span></label>`).join('')}</div></div></div>
-        <details class="irules"><summary>Regras</summary><div>${ITEM_COLS.map(c => { const cfg = S.itemCfg[c.k]; return `<label>${c.short}: peça = <input class="icfg" data-cfg="${c.k}.need" value="${cfg.need}" inputmode="numeric"> · <input class="icfg" data-cfg="${c.k}.per" value="${cfg.per}" inputmode="numeric"> soltos = 1</label>`; }).join('')}<label>Recompensa por clique em cada fragmento (prontos,soltos): ${['2F', '3F'].map(f => `${f} <input class="icfg" data-rwcfg="${f}" value="${esc(S.rewards[f])}" inputmode="decimal" aria-label="Recompensa ${f}">`).join(' · ')}</label></div></details>
+        <details class="irules"><summary>Regras</summary><div>${ITEM_COLS.map(c => { const cfg = S.itemCfg[c.k]; return `<label>${c.short}: peça = <input class="icfg" data-cfg="${c.k}.need" value="${cfg.need}" inputmode="numeric"> · <input class="icfg" data-cfg="${c.k}.per" value="${cfg.per}" inputmode="numeric"> soltos = 1</label>`; }).join('')}<label>Recompensa por clique em cada fragmento (prontos,soltos): ${['2F', '3F'].map(f => `${f} <input class="icfg" data-rwcfg="${f}" value="${esc(S.rewards[f])}" inputmode="decimal" aria-label="Recompensa ${f}">`).join(' · ')}</label>${S.tasks.weekly.filter(t => t.grp === 'vazio').map(t => `<label>Ao concluir <b>${esc(t.name)}</b> em Missões: <select class="icfg msel" data-mrw="${esc(t.id)}" aria-label="Recompensa ao concluir ${esc(t.name)}"><option value="">Nenhuma</option>${ITEM_COLS.map(c => ['2F', '3F'].map(f => `<option value="${c.k}:${f}"${S.missionRewards[t.id] === c.k + ':' + f ? ' selected' : ''}>${c.short} · ${f}</option>`).join('')).join('')}</select></label>`).join('')}</div></details>
         <div class="rwd" role="group" aria-label="Inserir recompensa da missão">
           <label class="rwl">Inserir em <select id="rwTarget" aria-label="Personagem que recebe a recompensa">${(ids.length ? ids : S.order).map(id => `<option value="${id}"${id === tgt ? ' selected' : ''}>${esc(BYID[id].name)}</option>`).join('')}</select></label>
           ${ITEM_COLS.map(c => `<span class="rwg" role="group" aria-label="Recompensa ${c.short}"><img src="${ic[c.k] || ''}" alt="" title="${c.short}"><span class="rwn">${c.short}</span>${['2F', '3F'].map(f => `<button class="btn small primary" data-rw="${c.k}:${f}" title="${f}: +${S.rewards[f]} em ${c.short}">${f}</button>`).join('')}</span>`).join('')}
@@ -444,7 +461,7 @@
     const fmt = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const by = {}; for (const e of S.mlog) { const [w, l] = splitFrag(e.add); const b = by[e.id] = by[e.id] || { n: 0, w: 0, l: 0 }; b.n++; b.w += w; b.l += l; }
     return `<div class="hsum">${Object.keys(by).map(id => `<span class="hchip">${esc(BYID[id].name)} <b>${by[id].n}×</b></span>`).join('')}</div>
-      <table class="htab"><thead><tr><th>Quando</th><th>Personagem</th><th>Fragmento</th><th>Recompensa</th><th></th></tr></thead><tbody>${S.mlog.map(e => `<tr><td>${fmt(e.ts)}</td><td><span class="ich">${avatar(BYID[e.id])}<b>${esc(BYID[e.id].name)}</b></span></td><td>${e.k === 'both' ? 'Ambos' : ITEM_COLS.find(c => c.k === e.k).short}</td><td><b>${e.f}</b> <span class="hadd">+${esc(e.add)}</span></td><td><button class="btn small ghost" data-hundo="${e.ts}" title="Remove esta entrada e subtrai a recompensa">Desfazer</button></td></tr>`).join('')}</tbody></table>`;
+      <table class="htab"><thead><tr><th>Quando</th><th>Personagem</th><th>Fragmento</th><th>Recompensa</th><th></th></tr></thead><tbody>${S.mlog.map(e => `<tr><td>${fmt(e.ts)}</td><td><span class="ich">${avatar(BYID[e.id])}<b>${esc(BYID[e.id].name)}</b></span></td><td>${e.k === 'both' ? 'Ambos' : ITEM_COLS.find(c => c.k === e.k).short}</td><td><b>${e.f}</b> <span class="hadd">+${esc(e.add)}</span>${e.ref ? ' <small class="hsrc" title="Entrou ao concluir a missão em Missões">missão</small>' : ''}</td><td><button class="btn small ghost" data-hundo="${e.ts}" title="Remove esta entrada e subtrai a recompensa">Desfazer</button></td></tr>`).join('')}</tbody></table>`;
   }
   function openHist() {
     let d = $('#hdlg');
@@ -470,6 +487,7 @@
   document.addEventListener('change', e => {
     if (route !== 'itens') return;
     if (e.target.id === 'rwTarget') IV.target = e.target.value;
+    if (e.target.dataset && e.target.dataset.mrw) { S.missionRewards[e.target.dataset.mrw] = e.target.value; save(); return; }
     const c = e.target.closest && e.target.closest('[data-rwcfg]');
     if (c) { const v = cleanFrag(c.value); if (v) { S.rewards[c.dataset.rwcfg] = v; save(); } renderItems(); }
   });
@@ -1232,9 +1250,9 @@
   }
   // guarda o estado das marcações para permitir "Desfazer" em ações em lote
   function withUndo(msg, fn, sc = scope) {
-    const snap = JSON.stringify(S.done[sc].map);
+    const snap = JSON.stringify(S.done[sc].map), snapR = JSON.stringify([S.items, S.mlog]);
     fn(); save(); renderTable();
-    toast(msg, () => { S.done[sc].map = JSON.parse(snap); save(); renderTable(); });
+    toast(msg, () => { S.done[sc].map = JSON.parse(snap); [S.items, S.mlog] = JSON.parse(snapR); save(); renderTable(); });
   }
 
   // ---------- Janela de confirmação própria (substitui confirm/prompt do navegador) ----------
