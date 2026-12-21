@@ -359,3 +359,7 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 }
 
 #rwpop button b.f0 { color: var(--ok); }
+
+.rf.rmk { color: var(--ok); padding: 2px 3px; } .rf.rmk svg { width: 13px; height: 13px; display: block; stroke-width: 3; }
+td.rwc:hover .rf.rmk { opacity: .7; }
+.rmk-ph { width: 19px; height: 1px; flex: none; }
