@@ -383,13 +383,15 @@
     fb.disabled = r.full < 1; fb.title = r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar';
   }
   const rwBtns = (id, k) => `<span class="irw" role="group" aria-label="Inserir recompensa em ${esc(BYID[id].name)} (${ITEM_COLS.find(c => c.k === k).short})">${['2F', '3F'].map(f => `<button type="button" class="rwb" data-rwrow="${id}:${k}:${f}" title="${f}: +${S.rewards[f]} ${ITEM_COLS.find(c => c.k === k).short} em ${esc(BYID[id].name)}" aria-label="Inserir ${f} em ${ITEM_COLS.find(c => c.k === k).short} de ${esc(BYID[id].name)}">${f}</button>`).join('')}</span>`;
-  function itemRowHTML(id) {
+  // uma linha de UMA tabela (Unificado e Apocalipse ficam em tabelas separadas)
+  const itemRowHTML = k => id => {
     const c = BYID[id];
-    return `<div class="trow${(S.items[id] && Object.keys(S.items[id]).length) ? ' has' : ''}"><span class="ich">${avatar(c)}<b>${esc(c.name)}</b></span>${ITEM_COLS.map(col => {
+    return `<div class="trow${(S.items[id] && Object.keys(S.items[id]).length) ? ' has' : ''}"><span class="ich">${avatar(c)}<b>${esc(c.name)}</b></span>${ITEM_COLS.filter(col => col.k === k).map(col => {
       const t = (S.items[id] || {})[col.k] || '', cfg = S.itemCfg[col.k], r = fragCalc(t, cfg);
       return `<div class="icell"><input class="fin" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0" data-ch="${id}" data-k="${col.k}" value="${esc(t)}" aria-label="${col.label} de ${esc(c.name)}"><span class="ipg${r.full > 0 ? ' can' : ''}" id="fr-${id}-${col.k}" title="${esc(fragTitle(r, cfg))}">${cellRes(r, cfg)}</span><button type="button" class="ifg" id="fb-${id}-${col.k}" data-forge="${id}.${col.k}" ${r.full > 0 ? '' : 'disabled'} title="${r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar'}" aria-label="Forjar ${col.label}">${HAMMER}</button>${rwBtns(id, col.k)}</div>`;
     }).join('')}</div>`;
-  }
+  };
+  const itemTableHTML = (col, ids, ic) => `<div class="card fill itcard" data-itab="${col.k}"><div class="ttab" id="igrid-${col.k}"><div class="trow thd"><span>Personagem</span><div class="ihc"><img src="${ic[col.k] || ''}" alt=""><span>${col.short}</span></div></div>${ids.length ? `<div class="tbody" style="--ir:${ids.length}">${ids.map(itemRowHTML(col.k)).join('')}</div>` : '<p class="iempty">Nenhum personagem neste filtro.</p>'}</div></div>`;
   function renderItems() {
     const ic = window.ITEMICONS || {}, ids = iVisible(), shown = ids.length;
     const tgt = (IV.target && BYID[IV.target] && (ids.includes(IV.target) || !ids.length)) ? IV.target : (ids[0] || S.order[0] || '');
@@ -407,7 +409,7 @@
           <button class="btn small" data-rwhist title="Ver onde cada recompensa foi inserida">Histórico <b>${S.mlog.length}</b></button>
         </div>
       </div>
-      <div class="card fill itcard"><div class="ttab" id="igrid"><div class="trow thd"><span>Personagem</span>${ITEM_COLS.map(c => `<div class="ihc"><img src="${ic[c.k] || ''}" alt=""><span>${c.short}</span></div>`).join('')}</div>${ids.length ? `<div class="tbody" style="--ir:${ids.length}">${ids.map(itemRowHTML).join('')}</div>` : '<p class="iempty">Nenhum personagem neste filtro.</p>'}</div></div>
+      <div class="idual">${ITEM_COLS.map(col => itemTableHTML(col, ids, ic)).join('')}</div>
       <div class="itoast" id="itoast" hidden></div>`;
     updItemsTot();
   }
