@@ -334,3 +334,18 @@ td.rwc:hover .rpn, td.rwc:focus-within .rpn { opacity: 0; }
 td.rwc { text-align: left; padding-left: var(--s-5); }
 thead th.rwc { text-align: left; padding-left: var(--s-5); }
 th.rwc .th-in { align-items: flex-start; }
+
+/* avisos (toast): ficam na lateral esquerda, sobre o espaço livre do menu, e nunca cobrem as tabelas */
+@media (min-width: 761px) {
+  #toast, .itoast {
+    left: var(--s-3); right: auto; bottom: 132px; transform: none;
+    width: 191px; max-width: 191px; box-sizing: border-box;
+    flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3);
+    font-size: 13px; line-height: 1.35; text-align: left; z-index: 70;
+  }
+  #toast button, .itoast button { margin: 0; padding: 4px var(--s-3); border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 800 12px/1.2 inherit; cursor: pointer; }
+  #toast button:hover, .itoast button:hover { background: var(--accent); color: var(--accent-ink); }
+}
+@media (max-width: 760px) {
+  #toast, .itoast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }
+}
