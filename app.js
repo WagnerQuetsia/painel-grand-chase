@@ -689,8 +689,7 @@
     const rcell = (t, c, ru, d) => {
       const cnt = x => ru.filter(e => e.f === x).length, sum = ['2F', '3F'].map(x => cnt(x) ? cnt(x) + '× ' + x : '').filter(Boolean).join(' · ');
       const sign = x => { const n = cnt(x); return `<button type="button" class="rf ${x === '2F' ? 'f2' : 'f3'}${n ? ' on' : ''}" data-rc data-f="${x}" data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: somar ${x} (${n} feita${n === 1 ? '' : 's'})" title="${x}: ${n}× neste período. Clique: +${x} (+${esc(S.rewards[x])} ${rewardLabel(t.id)}). Botão direito: desfazer um">${x}${n > 1 ? `<sup>${n}</sup>` : ''}</button>`; };
-      const mk = ru.length || d ? '<i class="rmk-ph" aria-hidden="true"></i>' : `<button type="button" class="rf rmk" data-mk data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: marcar como concluída sem itens" title="Marcar como concluída, sem somar itens">${CHECK}</button>`;
-      return `<span class="rcell" title="${sum ? sum + ' neste período' : ''}">${mk}${sign('2F')}${sign('3F')}</span>`;
+      return `<span class="rcell" title="${sum ? sum + ' neste período' : ''}">${sign('2F')}${sign('3F')}</span>`;
     };
     const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
     const body = all.map(c => {
@@ -1378,8 +1377,6 @@
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
     const rc = T.closest('[data-rc]');
     if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', rc.dataset.f || curFloor(rc.dataset.t)); return; }
-    const mkb = T.closest('[data-mk]');
-    if (mkb) { const sc = scOf(mkb); setDone(sc, mkb.dataset.t, mkb.dataset.c, true); save(); renderTable(); return; }
     const cell = T.closest('.cell');
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
     const th = T.closest('th.task');
