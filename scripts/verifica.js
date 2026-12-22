@@ -35,9 +35,23 @@ srv.listen(0, async () => {
     await p.goto(url); await p.waitForTimeout(500);
     const chk = () => p.evaluate(() => [...document.querySelectorAll('.dtbl,#tbl,.cgrid,.itcard')].some(s => s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1) || document.documentElement.scrollHeight > innerHeight + 1);
     const res = {};
-    for (const r of ['missoes', 'personagens', 'itens']) { await p.click(`[data-route=${r}]`); await p.waitForTimeout(300); res[r] = await chk(); }
+    for (const r of ['missoes', 'personagens', 'itens', 'blacklist']) { await p.click(`[data-route=${r}]`); await p.waitForTimeout(300); res[r] = await chk(); }
     const prob = Object.entries(res).filter(([k, v]) => v && !(h <= 720 && k === 'missoes')).map(([k]) => k);   // 720 px de altura: a tabela de Missões já rola um pouco (linhas no mínimo de 20 px)
     !prob.length && !errs.length ? ok(`layout ${w}×${h}`) : fail(`layout ${w}×${h}: ${prob.length ? 'rolagem/corte em ' + prob.join(', ') : ''} ${errs.join('; ')}`);
+    await p.close();
+  }
+  // dados salvos precisam sobreviver ao recarregar (um erro na leitura devolve o painel zerado)
+  {
+    const p = await b.newPage();
+    await p.addInitScript(() => {
+      localStorage.setItem('gcpanel.cloud', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() + 36e5, user: { id: 'u1', email: 'a@b.c', name: '' } })); localStorage.setItem('gcpanel.hb', String(Date.now())); localStorage.setItem('gcpanel.linked', 'u1');
+      if (!localStorage.getItem('gcpanel.v1')) localStorage.setItem('gcpanel.v1', JSON.stringify({ v: 7, items: { elesis: { arm: '5,86' } }, blacklist: [{ id: 'x', nick: 'Teste', why: 'ambos', n: 2, ts: 1 }] }));
+    });
+    await p.route('**/*.supabase.co/**', r => r.fulfill({ json: r.request().url().includes('/perfis') ? [{ status: 'aprovado', admin: false }] : [] }));
+    await p.goto(url + '#blacklist'); await p.waitForTimeout(400); await p.reload(); await p.waitForTimeout(400);
+    const rows = await p.locator('.bltab tbody tr').count(); await p.click('[data-route=itens]'); await p.waitForTimeout(300);
+    const kept = await p.evaluate(() => [...document.querySelectorAll('.fin')].some(i => i.value === '5,86'));
+    rows === 1 && kept ? ok('dados salvos sobrevivem ao recarregar') : fail(`dados perdidos ao recarregar (blacklist ${rows}, fragmentos ${kept})`);
     await p.close();
   }
   await b.close(); srv.close(); process.exit(bad ? 1 : 0);

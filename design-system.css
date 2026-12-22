@@ -328,6 +328,50 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
 .sumbar .sbf.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .sumbar .sbf:focus-visible { box-shadow: var(--ring); outline: 0; }
 
+/* ====== Navegação em abas (computador): barra no topo; no celular continua a barra inferior ====== */
+@media (min-width: 761px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; }
+  .side { position: static; height: auto; flex-direction: row; align-items: stretch; gap: var(--s-1); padding: 0 var(--s-5); border-right: 0; border-bottom: 1px solid var(--line); }
+  .side .brand { align-self: center; padding: 0 var(--s-5) 0 0; font-size: 17px; line-height: 1.1; white-space: nowrap; }
+  .side .brand small { font-size: 9px; }
+  #nav { display: flex; gap: var(--s-1); }
+  .side .nav { width: auto; min-height: 48px; margin: 0; border: 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; border-radius: 0; white-space: nowrap; }
+  .side .nav[aria-current="page"] { background: none; color: var(--accent); border-bottom-color: var(--accent); }
+  .side .nav:hover { background: var(--panel); }
+  .side .nav.acct .at { flex-direction: row; align-items: center; gap: var(--s-2); }
+  .main { height: auto; min-height: 0; padding-top: var(--s-3); }
+  .main .head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .main .head p { margin: 0; }
+}
+
+/* células 2F/3F nunca passam da altura da linha (senão a tabela semanal fica mais alta que a diária) */
+td.rwc .rcell { height: min(24px, calc(var(--rh, 26px) - 2px)); }
+td.rwc .rf { padding-top: 0; padding-bottom: 0; line-height: 16px; }
+@media (pointer: coarse) { td.rwc .rcell { height: auto; } td.rwc .rf { line-height: 1; } }
+
+/* ====== Blacklist ====== */
+.blform { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-3); flex: none; max-width: 1100px; }
+.blf { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 800; color: var(--muted); }
+.blf.nick { flex: 1 1 200px; } .blf.note { flex: 2 1 260px; }
+.blf input, .blf select, .blsearch { min-height: var(--h-md); padding: 0 var(--s-3); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-md); font: 700 var(--fs-sm) inherit; }
+.blf input:focus, .blf select:focus, .blsearch:focus { outline: none; border-color: var(--focus); box-shadow: var(--ring); }
+.bllist { overflow: auto; min-height: 0; flex: 0 1 auto; max-width: 1100px; }
+.bltab { width: 100%; border-collapse: collapse; }
+.bltab th, .bltab td { padding: var(--s-2) var(--s-3); text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: var(--fs-sm); }
+.bltab th { position: sticky; top: 0; background: var(--panel2); color: var(--accent); font-weight: 800; }
+.bltab .blnick { font-weight: 800; overflow-wrap: anywhere; }
+.bltab .blnote { color: var(--muted); overflow-wrap: anywhere; }
+.blwhy { display: inline-block; padding: 2px var(--s-2); border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; white-space: nowrap; color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.blwhy.ambos { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+@media (max-width: 760px) {
+  .blf, .blform .btn { flex: 1 1 100%; } .blsearch { width: 100%; } .bllist { flex: none; }
+  .bltab, .bltab tbody, .bltab td { display: block; } .bltab thead { display: none; }
+  .bltab tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-3); border-bottom: 1px solid var(--line); }
+  .bltab td { padding: 0; border: 0; }
+  .bltab .blnick, .bltab .blnote { flex: 1 1 100%; }
+  .bltab td:last-child { margin-left: auto; }
+}
+
 /* ====== 6 · Conta e portão de acesso ====== */
 /* conta: entrar com senha */
 .amodes { display: flex; gap: var(--s-1); padding: var(--s-1); margin: var(--s-3) 0 var(--s-2); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); }
@@ -363,16 +407,19 @@ body.gated .app, body.gated #toast, body.gated #tip { display: none !important; 
 .abadge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--warn); color: #1d1500; font: 800 11px/18px inherit; font-style: normal; text-align: center; }
 
 /* ====== 7 · Avisos (toast) ====== */
-/* avisos (toast): ficam na lateral esquerda, sobre o espaço livre do menu, e nunca cobrem as tabelas */
+/* avisos (toast): ficam no espaço livre da barra de abas, no topo, e nunca cobrem as tabelas */
 @media (min-width: 761px) {
   #toast, .itoast {
-    left: var(--s-3); right: auto; bottom: 132px; transform: none;
-    width: 191px; max-width: 191px; box-sizing: border-box;
+    left: auto; right: 340px; top: 4px; bottom: auto; transform: none;
+    width: max-content; max-width: min(440px, calc(100vw - 985px)); box-sizing: border-box;
     flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3);
     font-size: 13px; line-height: 1.35; text-align: left; z-index: 70;
   }
   #toast button, .itoast button { margin: 0; padding: 4px var(--s-3); border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 800 12px/1.2 inherit; cursor: pointer; }
   #toast button:hover, .itoast button:hover { background: var(--accent); color: var(--accent-ink); }
+}
+@media (min-width: 761px) and (max-width: 1199px) {
+  #toast, .itoast { top: auto; bottom: var(--s-3); right: var(--s-3); max-width: 320px; }   /* sem espaço na barra de abas */
 }
 @media (max-width: 760px) {
   #toast, .itoast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }

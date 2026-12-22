@@ -17,6 +17,7 @@
   const clsList = id => (INFO[id] && INFO[id].classes) || [];
   const lastCls = id => Math.max(clsList(id).length - 1, 0);
 
+  const BL_MAX = 500, BL_WHY = { ausente: 'Ausente', ajuda: 'Não ajuda', ambos: 'Ausente e não ajuda' };
   const MODULES = [
     { id: 'missoes', label: 'Missões', ready: true,
       icon: '<path d="M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>' },
@@ -24,6 +25,8 @@
       icon: '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/>' },
     { id: 'itens', label: 'Materiais', icon: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3.3 7.5L12 12.5l8.7-5M12 22V12.5"/>',
       ready: true },
+    { id: 'blacklist', label: 'Blacklist', ready: true,
+      icon: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>' },
   ];
 
   const DEFAULTS = () => ({
@@ -60,6 +63,7 @@
     floorBy: { vr: '3F', v4: '3F' },     // andar padrão de cada missão do Vazio (um clique na célula soma este andar)
     missionRewards: { vr: 'arm', v4: 'acc' },   // missão concluída → fragmento (V1-V3 = Unificado, V4 = Apocalipse)
     mlog: [],                            // histórico: [{ ts, id, f, add }], mais recente primeiro
+    blacklist: [],                       // jogadores a evitar: [{ id, nick, why, note, n, ts }], mais recente primeiro
   });
 
   // ---------- Utilitários ----------
@@ -229,6 +233,8 @@
       if (s.rewards && typeof s.rewards === 'object') for (const f of ['2F', '3F']) { const t = cleanFrag(s.rewards[f]); if (t) d.rewards[f] = t; }
       if (s.floorBy && typeof s.floorBy === 'object') for (const tid in s.floorBy) if (/^[\w-]{1,24}$/.test(tid) && (s.floorBy[tid] === '2F' || s.floorBy[tid] === '3F')) d.floorBy[tid] = s.floorBy[tid];
       if (s.missionRewards && typeof s.missionRewards === 'object') { d.missionRewards = {}; for (const tid in s.missionRewards) { const v = String(s.missionRewards[tid]).split(':')[0]; if (/^[\w-]{1,24}$/.test(tid) && (v === 'arm' || v === 'acc' || v === '')) d.missionRewards[tid] = v; } }
+      if (Array.isArray(s.blacklist)) d.blacklist = s.blacklist.filter(e => e && typeof e.nick === 'string' && e.nick.trim()).slice(0, BL_MAX).map((e, i) => ({
+        id: String(e.id || 'b' + i).slice(0, 24), nick: e.nick.trim().slice(0, 32), why: BL_WHY[e.why] ? e.why : 'ausente', note: String(e.note || '').slice(0, 120), n: clamp(Math.round(+e.n) || 1, 1, 999), ts: Number.isFinite(+e.ts) ? +e.ts : 0 }));
       if (Array.isArray(s.mlog)) d.mlog = s.mlog.filter(e => e && d.chars[e.id] && (e.f === '2F' || e.f === '3F') && Number.isFinite(+e.ts)).slice(0, MLOG_MAX).map(e => ({ ts: +e.ts, id: e.id, f: e.f, k: e.k === 'arm' || e.k === 'acc' ? e.k : 'both', add: cleanFrag(e.add) || '0,0', ref: typeof e.ref === 'string' ? e.ref.slice(0, 60) : undefined, per: e.per != null && Number.isFinite(+e.per) ? +e.per : undefined }));
       if (s.items && typeof s.items === 'object') for (const id in d.chars) if (s.items[id]) for (const k of ['arm', 'acc']) { const t = cleanFrag(s.items[id][k]); if (t) (d.items[id] = d.items[id] || {})[k] = t; }
       if (s.itemHide && typeof s.itemHide === 'object') for (const id in d.chars) if (s.itemHide[id]) d.itemHide[id] = true;
@@ -618,6 +624,7 @@
       return;
     }
     if (route === 'itens') { renderItems(); return; }
+    if (route === 'blacklist') { renderBlacklist(); return; }
     if (route === 'personagens') {
       v.innerHTML = `
         <div class="head">
@@ -1291,6 +1298,61 @@
     if ($('#view > .dual')) { el.innerHTML = `<span class="sumbar">${sumBarHTML()}</span>`; document.querySelectorAll('[data-dsub]').forEach(x => { x.textContent = 'reinicia em ' + subText(x.dataset.dsub).split('reinicia em ')[1]; }); return; }
     el.innerHTML = `<span class="sumbar">${sumBarHTML()}</span><span class="rst" title="${esc(subText(scope).split('reinicia em ')[1])}"> · reinicia em ${esc(fmtRemaining(nextReset(scope) - new Date()))}</span>`;
   }
+
+  // ---------- Blacklist: jogadores que ficam ausentes ou não ajudam na partida ----------
+  let blQ = '';
+  const blNorm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function renderBlacklist() {
+    $('#view').innerHTML = `
+      <div class="head">
+        <div><h1>Blacklist</h1><p id="blCount"></p></div>
+        <div class="right"><input id="blSearch" class="blsearch" type="search" placeholder="Buscar nome…" aria-label="Buscar na blacklist" value="${esc(blQ)}"></div>
+      </div>
+      <form class="card blform" id="blForm" autocomplete="off">
+        <label class="blf nick"><span>Nome do jogador</span><input id="blNick" type="text" maxlength="32" required placeholder="Nick no jogo"></label>
+        <label class="blf"><span>Motivo</span><select id="blWhy">${Object.entries(BL_WHY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+        <label class="blf note"><span>Observação (opcional)</span><input id="blNote" type="text" maxlength="120" placeholder="Ex.: saiu no meio da V4"></label>
+        <button class="btn primary" type="submit">Adicionar</button>
+      </form>
+      <div class="card bllist" id="blList"></div>`;
+    renderBlList();
+  }
+  function renderBlList() {
+    const el = $('#blList'); if (!el) return;
+    const total = S.blacklist.length, q = blNorm(blQ.trim()), list = S.blacklist.filter(e => !q || blNorm(e.nick + ' ' + e.note).includes(q));
+    $('#blCount').textContent = total ? `${total} jogador${total > 1 ? 'es' : ''} na lista` : 'Jogadores que ficam ausentes ou não ajudam na partida';
+    el.innerHTML = !list.length ? `<div class="empty">${total ? 'Nenhum nome encontrado.' : 'A lista está vazia. Adicione o primeiro nome acima.'}</div>`
+      : `<table class="bltab"><thead><tr><th scope="col">Jogador</th><th scope="col">Motivo</th><th scope="col">Observação</th><th scope="col">Vezes</th><th scope="col">Desde</th><th scope="col"><span class="sr">Ações</span></th></tr></thead><tbody>${list.map(e => `<tr>
+        <td class="blnick">${esc(e.nick)}</td><td><span class="blwhy ${e.why}">${BL_WHY[e.why]}</span></td><td class="blnote">${esc(e.note) || '—'}</td>
+        <td><button type="button" class="btn small" data-blplus="${esc(e.id)}" title="Aconteceu de novo: somar 1" aria-label="Somar uma ocorrência de ${esc(e.nick)}">${e.n}× +</button></td>
+        <td>${e.ts ? new Date(e.ts).toLocaleDateString('pt-BR') : '—'}</td>
+        <td><button type="button" class="btn small ghost" data-bldel="${esc(e.id)}" aria-label="Remover ${esc(e.nick)}">Remover</button></td></tr>`).join('')}</tbody></table>`;
+  }
+  function blChange(msg, fn) {
+    const snap = JSON.stringify(S.blacklist);
+    fn(); save(); renderBlList();
+    toast(msg, () => { S.blacklist = JSON.parse(snap); save(); renderBlList(); });
+  }
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'blForm') return;
+    e.preventDefault();
+    const nick = $('#blNick').value.trim().slice(0, 32), why = $('#blWhy').value, note = $('#blNote').value.trim().slice(0, 120);
+    if (!nick) return $('#blNick').focus();
+    const old = S.blacklist.find(x => blNorm(x.nick) === blNorm(nick));
+    if (!old && S.blacklist.length >= BL_MAX) return toast(`A lista chegou ao limite de ${BL_MAX} nomes.`);
+    blChange(old ? `${old.nick} já estava na lista: agora ${old.n + 1}×` : `${nick} adicionado à blacklist`, () => {
+      if (old) { old.n = Math.min(999, old.n + 1); old.why = why; if (note) old.note = note; S.blacklist = [old, ...S.blacklist.filter(x => x !== old)]; }
+      else S.blacklist.unshift({ id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nick, why, note, n: 1, ts: Date.now() });
+    });
+    e.target.reset(); $('#blWhy').value = why; $('#blNick').focus();
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'blSearch') { blQ = e.target.value; renderBlList(); } });
+  document.addEventListener('click', e => {
+    const plus = e.target.closest('[data-blplus]'), del = e.target.closest('[data-bldel]'); if (!plus && !del) return;
+    const x = S.blacklist.find(b => b.id === (plus ? plus.dataset.blplus : del.dataset.bldel)); if (!x) return;
+    if (plus) blChange(`${x.nick}: ${x.n + 1}×`, () => { x.n = Math.min(999, x.n + 1); });
+    else blChange(`${x.nick} removido da blacklist`, () => { S.blacklist = S.blacklist.filter(b => b !== x); });
+  });
 
   // ---------- Ordem dos personagens ----------
   function moveBefore(id, targetId, after) {
