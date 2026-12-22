@@ -623,8 +623,8 @@
       v.innerHTML = `<div class="card soon"><h2>${m.label}</h2><p class="muted">${m.desc}</p><p class="muted">Este módulo ainda não existe — é o próximo passo do painel.</p></div>`;
       return;
     }
-    if (route === 'itens') { renderItems(); return; }
-    if (route === 'blacklist') { renderBlacklist(); return; }
+    if (route === 'itens') { renderItems(); requestAnimationFrame(alignHead); return; }
+    if (route === 'blacklist') { renderBlacklist(); requestAnimationFrame(alignHead); return; }
     if (route === 'personagens') {
       v.innerHTML = `
         <div class="head">
@@ -726,7 +726,8 @@
   function wantDual() {
     const v = $('#view'); if (!v || route !== 'missoes') return false;
     const w = sc => { const l = liveTasks(sc).filter(t => !isHidden(t.id)); return l.length ? Math.max(PANEMIN, NAMEW + l.reduce((a, t) => a + colW(t), 0)) : 0; };
-    const a = w('weekly'), b = w('daily'); return !!(a && b && v.clientWidth >= a + b + 14 + 4);
+    const a = w('weekly'), b = w('daily'); const cs = getComputedStyle(v), inner = v.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);   // área útil, sem as margens
+    return !!(a && b && inner >= a + b + 14 + 4);
   }
   function ensureLayout(dual) {
     const v = $('#view'), cur = v.querySelector(':scope > .dual, :scope > .card.fill'), head = v.querySelector('.head');
@@ -916,10 +917,11 @@
     else { o = opts.filter(x => x.cw >= 180).sort((a, b) => b.ch - a.ch)[0] || opts[0]; compact = true; g.style.height = 'auto'; }
     g.classList.toggle('compact', compact);
     // cartões largos: avatar grande à esquerda e textos proporcionais à altura do cartão
-    const k = clamp(o.ch / 165, 1, 1.2), wide = o.cw / o.ch >= 1.55 && o.ch >= 135;
+    const ch = Math.min(o.ch, 156);   // cartões não esticam para preencher a tela: ficam compactos, com avatar ao lado
+    const k = clamp(ch / 165, 1, 1.2), wide = o.cw / ch >= 1.5 && ch >= 135;
     g.classList.toggle('wide', wide); g.style.setProperty('--k', k.toFixed(2));
-    g.style.setProperty('--av', clamp(o.ch * 0.4, 44, 76).toFixed(0) + 'px');
-    g.style.gridTemplateColumns = `repeat(${o.c}, minmax(0, 1fr))`; g.style.gridTemplateRows = `repeat(${o.r}, minmax(0, 1fr))`;
+    g.style.setProperty('--av', clamp(ch * 0.42, 44, 68).toFixed(0) + 'px');
+    g.style.gridTemplateColumns = `repeat(${o.c}, minmax(0, 1fr))`; g.style.gridTemplateRows = `repeat(${o.r}, minmax(0, ${Math.floor(ch)}px))`;
   }
   addEventListener('resize', fitCards);
   // destaque da coluna sob o mouse
@@ -1279,7 +1281,19 @@
   });
 
   // Ajusta a altura das linhas para os 25 personagens caberem na janela (sem rolagem, se possível)
+  // o cabeçalho de cada aba acompanha a largura do conteúdo centralizado
+  function alignHead() {
+    const v = $('#view'); if (!v) return;
+    const tops = [...v.querySelectorAll(':scope > .head, :scope > .mtabs, :scope > .ifb')];
+    tops.forEach(el => { el.style.maxWidth = ''; });
+    if (matchMedia('(max-width: 760px)').matches) return;
+    const boxes = [...v.querySelectorAll('.dual > .dp, :scope > .card.fill, .idual > .card, :scope > .bllist')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+    if (!boxes.length) return;
+    const w = Math.max(...boxes.map(r => r.right)) - Math.min(...boxes.map(r => r.left));
+    tops.forEach(el => { el.style.maxWidth = Math.ceil(Math.max(w, 720)) + 'px'; });
+  }
   function fit() {
+    requestAnimationFrame(alignHead);
     for (const box of document.querySelectorAll('#tbl, .dtbl')) {
       const t = box.querySelector('table');
       if (t) {

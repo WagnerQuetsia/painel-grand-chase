@@ -349,6 +349,21 @@ td.rwc .rcell { height: min(24px, calc(var(--rh, 26px) - 2px)); }
 td.rwc .rf { padding-top: 0; padding-bottom: 0; line-height: 16px; }
 @media (pointer: coarse) { td.rwc .rcell { height: auto; } td.rwc .rf { line-height: 1; } }
 
+/* ====== Coluna central: margens laterais iguais no topo e no conteúdo ====== */
+:root { --page: 1320px; --gutter: max(var(--s-5), calc((100vw - var(--page)) / 2)); }
+@media (min-width: 761px) {
+  .side { padding-inline: var(--gutter); }
+  .main { padding-inline: var(--gutter); }
+  .main > .head, .main > .mtabs, .main > .ifb { width: 100%; margin-inline: auto; }
+  .dual, .dual.one { justify-content: center; }
+  .main > .card.fill.snug { margin-inline: auto; }
+  .idual { justify-content: center; }
+  .cgrid { align-content: start; padding-inline: 0; }
+  .main > .card.fill:has(.cgrid) { background: none; border: 0; box-shadow: none; }   /* os cartões ficam soltos, sem moldura em volta */
+  .cgrid .cstrip { min-height: 10px; }
+  .main > .blform, .main > .bllist { width: 100%; margin-inline: auto; }
+}
+
 /* ====== Blacklist ====== */
 .blform { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-3); flex: none; max-width: 1100px; }
 .blf { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 800; color: var(--muted); }
@@ -410,8 +425,8 @@ body.gated .app, body.gated #toast, body.gated #tip { display: none !important; 
 /* avisos (toast): ficam no espaço livre da barra de abas, no topo, e nunca cobrem as tabelas */
 @media (min-width: 761px) {
   #toast, .itoast {
-    left: auto; right: 340px; top: 4px; bottom: auto; transform: none;
-    width: max-content; max-width: min(440px, calc(100vw - 985px)); box-sizing: border-box;
+    left: auto; right: calc(var(--gutter) + 316px); top: 4px; bottom: auto; transform: none;
+    width: max-content; max-width: min(440px, calc(100vw - 2 * var(--gutter) - 940px)); box-sizing: border-box;
     flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3);
     font-size: 13px; line-height: 1.35; text-align: left; z-index: 70;
   }
