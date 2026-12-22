@@ -36,7 +36,14 @@ srv.listen(0, async () => {
     const chk = () => p.evaluate(() => [...document.querySelectorAll('.dtbl,#tbl,.cgrid,.itcard')].some(s => s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1) || document.documentElement.scrollHeight > innerHeight + 1);
     const res = {};
     for (const r of ['missoes', 'personagens', 'itens', 'blacklist']) { await p.click(`[data-route=${r}]`); await p.waitForTimeout(300); res[r] = await chk(); }
-    const prob = Object.entries(res).filter(([k, v]) => v && !(h <= 720 && k === 'missoes')).map(([k]) => k);   // 720 px de altura: a tabela de Missões já rola um pouco (linhas no mínimo de 20 px)
+    await p.click('[data-route=missoes]'); await p.waitForTimeout(300);
+    const tabs = await p.locator('[data-scope=daily]').isVisible() ? ['daily', 'weekly'] : [null];
+    for (const t of tabs) {   // alternar Semanal/Diário não pode quebrar o cabeçalho em duas linhas nem criar rolagem
+      if (t) { await p.click(`[data-scope=${t}]`); await p.waitForTimeout(300); }
+      if (await p.evaluate(() => document.querySelector('.head').offsetHeight > 60)) res.cabecalho = true;
+      if (t && await chk()) res['missoes-' + t] = true;
+    }
+    const prob = Object.entries(res).filter(([k, v]) => v && !(h <= 720 && k.startsWith('missoes'))).map(([k]) => k);   // 720 px de altura: a tabela de Missões já rola um pouco (linhas no mínimo de 20 px)
     !prob.length && !errs.length ? ok(`layout ${w}×${h}`) : fail(`layout ${w}×${h}: ${prob.length ? 'rolagem/corte em ' + prob.join(', ') : ''} ${errs.join('; ')}`);
     await p.close();
   }

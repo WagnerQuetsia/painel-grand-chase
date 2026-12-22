@@ -1290,7 +1290,8 @@
     const boxes = [...v.querySelectorAll('.dual > .dp, :scope > .card.fill, .idual > .card, :scope > .bllist')].map(e => e.getBoundingClientRect()).filter(r => r.width);
     if (!boxes.length) return;
     const w = Math.max(...boxes.map(r => r.right)) - Math.min(...boxes.map(r => r.left));
-    tops.forEach(el => { el.style.maxWidth = Math.ceil(Math.max(w, 720)) + 'px'; });
+    // mínimo de 1000 px: com uma tabela estreita o resumo e os botões quebravam em duas linhas e empurravam a tela para baixo
+    tops.forEach(el => { el.style.maxWidth = Math.ceil(Math.max(w, 1000)) + 'px'; });
   }
   function fit() {
     requestAnimationFrame(alignHead);
