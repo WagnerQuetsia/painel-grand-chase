@@ -1,6 +1,6 @@
 # Painel Grand Chase Classic
 
-Painel pessoal para acompanhar as missões semanais e diárias dos personagens, consultar o set de cada um e manter uma blacklist de jogadores.
+Painel pessoal para acompanhar as missões semanais e diárias dos personagens, consultar e editar o set de cada um e manter uma blacklist de jogadores.
 Publicado no GitHub Pages: https://wagnerquetsia.github.io/painel-grand-chase/
 
 ## Uso
@@ -21,4 +21,4 @@ Teclas: `1`–`9` marcam missões, `0` marca tudo, `Enter` vai ao próximo pende
 
     node scripts/verifica.js
 
-O painel anterior (com edição de equipamentos e configurações) continua no histórico do git, no commit `2ad1918`.
+O painel anterior (com configurações) continua no histórico do git, no commit `2ad1918`.

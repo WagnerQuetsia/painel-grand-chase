@@ -81,6 +81,17 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .set dt { color: var(--soft); } .set dd { margin: 0; text-align: right; font-weight: 800; }
 .set .none { margin: 10px 0; font-size: 12px; color: var(--soft); }
 
+.editbtn { width: 100%; padding: 8px; margin-bottom: 8px; border-radius: 10px; background: var(--raise); font-weight: 800; }
+.editbtn[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+.eslot h4 { align-items: center; }
+.eslot h4 span { display: flex; align-items: center; gap: 6px; }
+.eslot select, .eslot input { border: 1px solid var(--raise); border-radius: 7px; background: var(--ground); padding: 3px 7px; font-size: 13px; font-weight: 800; }
+.eslot select { max-width: 150px; }
+.eslot label { color: var(--soft); }
+.eslot label input { width: 40px; }
+.eslot dd input { width: 88px; text-align: right; }
+.eslot dl { align-items: center; gap: 3px 10px; }
+
 /* blacklist */
 .black { max-width: 640px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #nick { width: 100%; padding: 14px 18px; border-radius: 14px; border: 3px solid var(--raise); background: var(--slab); font: 400 24px 'Lilita', sans-serif; outline: 0; }

@@ -1,6 +1,6 @@
 /* Painel Grand Chase Classic: tela de seleção de personagem, feita para teclado.
-   Dados em localStorage (gcpanel.v1), sincronizados pelo cloud.js. Só altera marcações, rotação e blacklist;
-   o restante do que está salvo (equipamentos, ordem, ajustes) é preservado como está. */
+   Dados em localStorage (gcpanel.v1), sincronizados pelo cloud.js. Altera marcações, rotação, blacklist e o set;
+   o restante do que está salvo (ordem, ajustes) é preservado como está. */
 (function () {
   'use strict';
   const KEY = 'gcpanel.v1', DAY = 864e5, VR_REF = '2027-01-01T12:00:00Z';   // semana em que o Vazio rotativo era V3
@@ -19,7 +19,7 @@
   const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
   // ---------- dados ----------
-  let D = read(), view = 'play', tab = 'missions', cur = null, query = '', why = 'ausente';
+  let D = read(), view = 'play', tab = 'missions', editing = false, cur = null, query = '', why = 'ausente';
   function read() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* começa vazio */ }
     return d && typeof d === 'object' ? d : { v: 7 };
@@ -110,23 +110,74 @@
   const notches = (id, ms) => `<span class="notches">${ms.map(m => `<i class="${m.sc}${isDone(m, id) ? ' on' : ''}"></i>`).join('')}</span>`;
   const left = ms => { const h = Math.floor(ms / 36e5); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h` : `${Math.max(1, Math.floor(ms / 6e4))}min`; };
 
-  // atributos do set: totais e cada item (somente leitura)
+  // ---------- set: totais, itens e edição ----------
+  const slotList = () => window.GCSET.DEFSLOTS().map(s => ({ ...s, ...(D.slots || []).find(x => x.id === s.id) }));
+  const gearOf = (id, sid) => ((D.chars || {})[id]?.gear || {})[sid] || {};
+  const hidden = id => (D.chars || {})[id]?.hideAttr || {};
+  const fmt = (v, p) => p ? v.toFixed(2).replace('.', ',') + '%' : Math.round(v).toLocaleString('pt-BR');
+  const attrs = rows => `<dl>${rows.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.v, r.p)}</dd>`).join('')}</dl>`;
+  const maskVal = (v, p) => !v ? '' : p ? (+v).toFixed(2).replace('.', ',') + '%' : String(Math.round(v));
+  function itemRows(id, sl) {   // atributos de um item: os digitados + os fixos
+    const g = gearOf(id, sl.id), fxo = window.GCSET.fixOf(sl, g.n), rows = [];
+    if (!(fxo && fxo.only)) for (const r of sl.rec || []) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p });
+    return rows.concat(fxo ? fxo.list : []);
+  }
+  function totalsHTML(id) {
+    const sum = {}, hid = hidden(id);
+    for (const sl of slotList()) for (const r of itemRows(id, sl)) { sum[r.k] = sum[r.k] || { k: r.k, v: 0, p: r.p }; sum[r.k].v += r.v; }
+    const list = Object.values(sum).filter(r => !hid[r.k]);
+    return list.length ? `<h3>Totais</h3>${attrs(list)}` : '<p class="nobody">Nenhum atributo cadastrado para este personagem.</p>';
+  }
+  function editSlotHTML(id, sl) {
+    const g = gearOf(id, sl.id), fxo = window.GCSET.fixOf(sl, g.n), hid = hidden(id);
+    const refine = !(fxo && fxo.only) && (sl.grp === 'arma' || sl.grp === 'armadura');
+    const head = `<h4>${esc(sl.name)}<span>${sl.opts ? `<select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${sl.opts.map(o => `<option ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : ''}
+      ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
+    const inputs = fxo && fxo.only ? '' : (sl.rec || []).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>`).join('');
+    const fixed = fxo ? fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd title="Fixo do item">${fmt(f.v, f.p)}</dd>`).join('') : '';
+    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl>${inputs}${fixed}</dl></div>`;
+  }
   function setHTML(id) {
-    const { DEFSLOTS, fixOf } = window.GCSET, st = (D.chars || {})[id] || {}, hid = st.hideAttr || {}, gear = st.gear || {};
-    const slots = DEFSLOTS().map(s => ({ ...s, ...(D.slots || []).find(x => x.id === s.id) }));
-    const fmt = (v, p) => p ? v.toFixed(2).replace('.', ',') + '%' : Math.round(v).toLocaleString('pt-BR');
-    const sum = {}, items = [], none = [];
+    const slots = slotList();
+    const toggle = `<button class="editbtn" data-edit aria-pressed="${editing}">${editing ? 'Concluir edição' : 'Editar set'}</button>`;
+    if (editing) return `<div class="set">${toggle}<div id="totals">${totalsHTML(id)}</div>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
+    const items = [], none = [], hid = hidden(id);
     for (const sl of slots) {
-      const g = gear[sl.id] || {}, fxo = fixOf(sl, g.n), rows = [];
-      if (!(fxo && fxo.only)) for (const r of sl.rec || []) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p });
-      if (fxo) rows.push(...fxo.list);
-      for (const r of rows) { sum[r.k] = sum[r.k] || { v: 0, p: r.p }; sum[r.k].v += r.v; }
-      if (rows.length || g.n) items.push(`<h4>${esc(sl.name)}<small>${esc(g.n || '')}</small></h4>${attrs(rows.filter(r => !hid[r.k]))}`); else none.push(sl.name);
+      const g = gearOf(id, sl.id), rows = itemRows(id, sl);
+      if (rows.length || g.n) items.push(`<h4>${esc(sl.name)}<small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${attrs(rows.filter(r => !hid[r.k]))}`); else none.push(sl.name);
     }
-    function attrs(rows) { return `<dl>${rows.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.v, r.p)}</dd>`).join('')}</dl>`; }
-    const total = Object.entries(sum).filter(([k]) => !hid[k]).map(([k, x]) => ({ k, v: x.v, p: x.p }));
-    return `<div class="set">${total.length ? `<h3>Totais</h3>${attrs(total)}<h3>Itens</h3>${items.join('')}` : '<p class="nobody">Nenhum atributo cadastrado para este personagem.</p>'}
-      ${none.length && total.length ? `<p class="none">Vazio: ${none.map(esc).join(', ')}</p>` : ''}</div>`;
+    return `<div class="set">${toggle}${totalsHTML(id)}${items.length ? `<h3>Itens</h3>${items.join('')}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : ''}</div>`;
+  }
+  // grava o campo alterado; valores fora da faixa do jogo vão para o limite
+  function setChange(t) {
+    const box = t.closest('.eslot'); if (!box || !cur) return;
+    const sl = slotList().find(x => x.id === box.dataset.s);
+    D.chars = D.chars || {}; const c = D.chars[cur] = D.chars[cur] || {}; c.gear = c.gear || {};
+    const g = c.gear[sl.id] = c.gear[sl.id] || { n: '', l: 0, v: {} }; g.v = g.v || {};
+    if (t.dataset.gs != null) g.n = t.value;
+    else if (t.dataset.gl != null) { g.l = Math.min(18, Math.max(0, parseInt(t.value, 10) || 0)); t.value = g.l || ''; }
+    else {
+      const r = (sl.rec || []).find(x => x.k === t.dataset.gv); if (!r) return;
+      let x = +t.value.replace('%', '').replace(',', '.') || 0;
+      if (x > 0 && r.hi > r.lo) x = Math.min(r.hi, Math.max(r.lo, x));
+      x = x > 0 ? r.p ? Math.round(x * 100) / 100 : Math.round(x) : 0;
+      if (x) g.v[r.k] = x; else delete g.v[r.k];
+      t.value = maskVal(x, r.p);
+    }
+    if (!g.n && !g.l && !Object.keys(g.v).length) delete c.gear[sl.id];
+    save();
+    if (t.dataset.gs != null) { render(); $(`.eslot[data-s="${sl.id}"] [data-gs]`)?.focus(); }   // o item pode trazer atributos fixos
+    else $('#totals').innerHTML = totalsHTML(cur);
+  }
+  // enquanto digita: só números; nos percentuais a vírgula entra sozinha (666 vira 6,66)
+  function sanitize(t) {
+    let x = t.value.replace('%', '');
+    if (t.dataset.gv != null && t.inputMode === 'decimal') {
+      const sl = slotList().find(q => q.id === t.closest('.eslot').dataset.s), r = (sl.rec || []).find(q => q.k === t.dataset.gv);
+      const whole = r && r.hi >= 1 ? String(Math.floor(r.hi)).length : 1, d = x.replace(/\D/g, '').slice(0, whole + 2);
+      x = d.length > whole ? d.slice(0, whole) + ',' + d.slice(whole) : d;
+    } else x = x.replace(/\D/g, '').slice(0, 5);
+    if (x !== t.value) t.value = x;
   }
   function focusHTML(mini) {
     const ms = missions(), id = cur;
@@ -145,7 +196,7 @@
       const n = pending(id, ms);
       return `<button class="tile${id === cur ? ' cur' : ''}${n ? '' : ' full'}" role="option" aria-selected="${id === cur}" data-c="${id}" style="--c:${color(id)}">
         <span class="pic">${face(id)}</span><span class="nm">${esc(NAME[id])}</span>${notches(id, ms)}</button>`;
-    }).join('')}</div><section class="focus">${focusHTML()}</section></div>`;
+    }).join('')}</div><section class="focus" data-c="${cur}">${focusHTML()}</section></div>`;
   }
   function matches() {
     const q = norm(query), all = D.blacklist || [];
@@ -166,7 +217,9 @@
     const r = roster(), ms = missions();
     if (!r.includes(cur)) cur = r.find(id => pending(id, ms)) || r[0] || null;
     const keep = view === 'list' && document.activeElement?.id === 'nick';
+    const panel = $('.focus'), top = panel && panel.dataset.c === cur ? panel.scrollTop : 0;
     $('#view').innerHTML = view === 'list' ? listHTML() : playHTML();
+    if (top) $('.focus').scrollTop = top;
     if (keep) { const i = $('#nick'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
     for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-current', String(b.dataset.view === view));
     summary(r, ms); renderMini();
@@ -215,7 +268,8 @@
     else if (b.id === 'pip') openMini();
     else if (d.c) { cur = d.c; render(); }
     else if (d.step) move(+d.step);
-    else if (d.tab) { tab = d.tab; render(); }
+    else if (d.tab) { tab = d.tab; editing = false; render(); }
+    else if (d.edit != null) { editing = !editing; render(); }
     else if (d.m != null) toggle(+d.m);
     else if ('finish' in d) finish();
     else if ('next' in d) next(1);
@@ -232,6 +286,14 @@
     if (locked() || e.altKey || e.metaKey) return;
     const field = e.target.closest && e.target.closest('input, select, textarea');
     if (field) {
+      if (field.closest('.eslot')) {
+        if (e.key === 'Escape') { field.blur(); editing = false; render(); }
+        else if (e.key === 'Enter') {
+          e.preventDefault(); const all = [...document.querySelectorAll('.eslot input, .eslot select')];
+          all[all.indexOf(field) + (e.shiftKey ? -1 : 1)]?.focus();
+        }
+        return;
+      }
       if (field.id !== 'nick') return;
       if (e.key === 'Escape') { query = ''; view = 'play'; render(); }
       else if (e.key === 'Enter' && query.trim()) addNick();
@@ -241,7 +303,7 @@
     if (e.key === '/') { e.preventDefault(); view = 'list'; render(); $('#nick').focus(); return; }
     if (e.key === 'Escape') { view = 'play'; return render(); }
     if (view !== 'play' && e.currentTarget === document) return;
-    if (e.key === '.') { tab = tab === 'set' ? 'missions' : 'set'; return render(); }
+    if (e.key === '.') { tab = tab === 'set' ? 'missions' : 'set'; editing = false; return render(); }
     if (e.currentTarget !== document && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return move(e.key === 'ArrowLeft' ? -1 : 1); }
     if (/^[1-9]$/.test(e.key)) toggle(+e.key - 1);
     else if (e.key === '0') finish();
@@ -268,6 +330,10 @@
   }
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
+  document.addEventListener('change', e => { if (e.target.closest('.eslot')) setChange(e.target); });
+  document.addEventListener('focusin', e => { const t = e.target; if (t.matches('.eslot input')) { t.value = t.value.replace('%', ''); t.select(); } });
+  document.addEventListener('focusout', e => { const t = e.target; if (t.matches('.eslot input[inputmode="decimal"]') && t.value && !t.value.includes('%')) t.value += '%'; });
+  document.addEventListener('input', e => { if (e.target.matches('.eslot input')) sanitize(e.target); });
   document.addEventListener('input', e => { if (e.target.id === 'nick') { query = e.target.value; $('#results').innerHTML = listResults(); } });
 
   // usado pela sincronização quando chegam dados da nuvem
