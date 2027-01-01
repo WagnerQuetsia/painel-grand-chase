@@ -9,7 +9,7 @@ Teclas: `1`–`9` marcam missões, `0` marca tudo, `Enter` vai ao próximo pende
 `.` alterna entre Missões e Set, `Backspace`/`Ctrl+Z` desfazem, `/` abre a blacklist.
 **Mini janela** (Chrome/Edge) fica por cima do jogo em modo janela ou janela sem bordas.
 
-Em **Editar set**, `+ Novo item…` cadastra um item (atributos fixos, roletáveis ou os dois); o cadastro vale para todos os personagens.
+Em **Editar set**, `+ Novo item…` cadastra um item (atributos fixos, roletáveis ou os dois); o cadastro vale para todos os personagens. Nos atributos fixos, marque em cada personagem os que já foram adquiridos.
 
 No celular o painel abre na tela compacta; o botão **Painel completo** mostra o resto.
 

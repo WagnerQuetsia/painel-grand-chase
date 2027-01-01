@@ -126,7 +126,7 @@
     return rs.reduce((a, r) => a + (fracOf(g.v[r.k], r) || 0), 0) / rs.length;
   }
   // pct: mostra a coluna de % (nos itens); nos totais ela não existe
-  const attrs = (rows, pct) => `<dl class="${pct ? 'pc' : ''}">${rows.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.v, r.p)}</dd>${pct ? pctHTML(fracOf(r.v, r.range)) : ''}`).join('')}</dl>`;
+  const attrs = (rows, pct) => `<dl class="${pct ? 'pc' : ''}">${rows.map(r => { const off = r.off ? ' class="off" title="Ainda não adquirido"' : ''; return `<dt${off}>${esc(r.k)}</dt><dd${off}>${fmt(r.v, r.p)}</dd>${pct ? pctHTML(fracOf(r.v, r.range)) : ''}`; }).join('')}</dl>`;
   // cadastro de itens: D.catalog[espaço][nome] = { only, list: [{ k, v, p }] }; sobrepõe os fixos que o painel já conhece
   const ATTR_NAMES = ['Ataque', 'Ataque Especial', 'Defesa', 'Defesa Especial', 'HP', 'Vitalidade', 'Acerto Crítico', 'Dano Crítico', 'Dano de Ataque pelas Costas', 'Recuperação de MP/AP', 'Recuperação de HP', 'Resistência a Contaminação', 'Resistência a Dano Crítico', 'Esquiva', 'Ganho de GP'];
   const FLAT = ['Ataque', 'Ataque Especial', 'Defesa', 'Defesa Especial', 'HP', 'Vitalidade'];   // os demais são %
@@ -142,11 +142,15 @@
   function itemRows(id, sl) {   // atributos de um item: os digitados + os fixos
     const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), rows = [];
     if (!(fxo && fxo.only)) for (const r of rolls(sl, fxo)) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p, range: r });
-    return rows.concat(fxo ? fxo.list : []);
+    return rows.concat(fxo ? fxo.list.map(f => ({ ...f, off: (g.off || []).includes(f.k) })) : []);
   }
   const closed = new Set();   // itens recolhidos (valem para todos os personagens, só em memória)
   const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  const badge = (sl, g) => fixOf(sl, g.n)?.only ? '<i class="pct full">Completo</i>' : pctHTML(slotAvg(sl, g));
+  const badge = (sl, g) => {
+    const fxo = fixOf(sl, g.n); if (!fxo?.only) return pctHTML(slotAvg(sl, g));
+    const have = fxo.list.filter(f => !(g.off || []).includes(f.k)).length;
+    return have === fxo.list.length ? '<i class="pct full">Completo</i>' : `<i class="pct">${have} de ${fxo.list.length}</i>`;
+  };
   const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${!closed.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${badge(sl, g)}</em></button>`;
   const foldAll = ids => `<button class="foldall" data-foldall="${ids.join(' ')}">${ids.every(i => closed.has(i)) ? 'Expandir todos' : 'Recolher todos'}</button>`;
   function editSlotHTML(id, sl) {
@@ -156,7 +160,7 @@
       ${g.n ? `<button class="mini-btn" data-itemedit="${esc(sl.id)}" title="Editar o cadastro de ${esc(g.n)}">Editar item</button>` : ''}
       ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
     const inputs = fxo && fxo.only ? '' : rolls(sl, fxo).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
-    const fixed = fxo ? fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`).join('') : '';
+    const fixed = fxo ? fxo.list.map(f => { const has = !(g.off || []).includes(f.k); return `<dt${has ? '' : ' class="off"'}><label class="have"><input type="checkbox" data-have="${esc(f.k)}" ${has ? 'checked' : ''}>${esc(f.k)}</label></dt><dd${has ? '' : ' class="off"'} title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`; }).join('') : '';
     return `<div class="eslot" data-s="${esc(sl.id)}">${head}${open ? formHTML(sl) : ''}<dl class="pc"${closed.has(sl.id) || open ? ' hidden' : ''}>${inputs}${fixed}</dl></div>`;
   }
   // formulário de cadastro, dentro do próprio espaço
@@ -226,7 +230,11 @@
     const sl = slotList().find(x => x.id === box.dataset.s);
     D.chars = D.chars || {}; const c = D.chars[cur] = D.chars[cur] || {}; c.gear = c.gear || {};
     const g = c.gear[sl.id] = c.gear[sl.id] || { n: '', l: 0, v: {} }; g.v = g.v || {};
-    if (t.dataset.gs != null) g.n = t.value;
+    if (t.dataset.gs != null) { g.n = t.value; delete g.off; }
+    else if (t.dataset.have != null) {
+      const off = new Set(g.off || []); t.checked ? off.delete(t.dataset.have) : off.add(t.dataset.have);
+      if (off.size) g.off = [...off]; else delete g.off;
+    }
     else if (t.dataset.gl != null) { g.l = Math.min(18, Math.max(0, parseInt(t.value, 10) || 0)); t.value = g.l || ''; }
     else {
       const r = (sl.rec || []).find(x => x.k === t.dataset.gv); if (!r) return;
@@ -241,6 +249,7 @@
     if (!g.n && !g.l && !Object.keys(g.v).length) delete c.gear[sl.id];
     save();
     if (t.dataset.gs != null) { render(); $(`.eslot[data-s="${sl.id}"] [data-gs]`)?.focus(); }   // o item pode trazer atributos fixos
+    else if (t.dataset.have != null) render();
   }
   // enquanto digita: só números; nos percentuais a vírgula entra sozinha (666 vira 6,66)
   function sanitize(t) {
@@ -296,7 +305,7 @@
     if (!r.includes(cur)) cur = r.find(id => pending(id, ms)) || r[0] || null;
     const keep = view === 'list' && document.activeElement?.id === 'nick';
     if (!editing || (form && form.who !== cur)) form = null;
-    const a = document.activeElement, row = a?.closest('.frow'), at = a?.closest('.eslot') && a.matches('input') ? `.eslot[data-s="${a.closest('.eslot').dataset.s}"] ${row ? `.frow[data-i="${row.dataset.i}"] ` : ''}${['f', 'gv', 'gl'].filter(k => k in a.dataset).map(k => `[data-${k}="${a.dataset[k]}"]`).join('')}${a.type === 'radio' ? `[value="${a.value}"]` : ''}` : '';
+    const a = document.activeElement, row = a?.closest('.frow'), at = a?.closest('.eslot') && a.matches('input') ? `.eslot[data-s="${a.closest('.eslot').dataset.s}"] ${row ? `.frow[data-i="${row.dataset.i}"] ` : ''}${['f', 'gv', 'gl', 'have'].filter(k => k in a.dataset).map(k => `[data-${k}="${a.dataset[k]}"]`).join('')}${a.type === 'radio' ? `[value="${a.value}"]` : ''}` : '';
     const panel = $('.focus'), top = panel && panel.dataset.c === cur ? panel.scrollTop : 0;
     document.body.classList.toggle('phone', phone.matches);
     document.body.classList.toggle('compact', compact());
@@ -428,9 +437,9 @@
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', e => { if (e.target.closest('.eslot')) setChange(e.target); });
-  document.addEventListener('focusin', e => { const t = e.target; if (t.matches('.eslot input') && !t.closest('.iform')) { t.value = t.value.replace('%', ''); t.select(); } });
+  document.addEventListener('focusin', e => { const t = e.target; if (t.matches('.eslot input:not([type="checkbox"])') && !t.closest('.iform')) { t.value = t.value.replace('%', ''); t.select(); } });
   document.addEventListener('focusout', e => { const t = e.target; if (t.matches('.eslot input[inputmode="decimal"]') && t.value && !t.value.includes('%')) t.value += '%'; });
-  document.addEventListener('input', e => { if (e.target.closest('.iform')) formInput(e.target); else if (e.target.matches('.eslot input')) sanitize(e.target); });
+  document.addEventListener('input', e => { if (e.target.closest('.iform')) formInput(e.target); else if (e.target.matches('.eslot input:not([type="checkbox"])')) sanitize(e.target); });
   document.addEventListener('input', e => { if (e.target.id === 'nick') { query = e.target.value; $('#results').innerHTML = listResults(); } });
 
   // usado pela sincronização quando chegam dados da nuvem
