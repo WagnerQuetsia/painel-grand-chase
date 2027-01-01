@@ -23,3 +23,9 @@ node scripts/verifica.js
 ```
 
 Confere a sintaxe dos `.js`, se as chaves do CSS estão balanceadas (uma chave aberta engole as regras seguintes), lista classes de CSS sem uso e, se o Playwright estiver instalado, testa o layout de Missões, Personagens e Blacklist em 4 tamanhos de tela.
+
+## Versão 2 (`/v2/`)
+
+Painel refeito para uso com teclado no PC: seleção de personagem, quadro geral, blacklist e mini janela por cima do jogo (Chrome/Edge). Usa o mesmo login e os mesmos dados do painel clássico, que continua sendo o lugar de equipamentos e configurações.
+Teclas: `1`–`9` marcam missões, `0` marca tudo, `Enter` vai ao próximo pendente, setas ou o começo do nome escolhem o personagem, `Backspace`/`Ctrl+Z` desfazem, `/` abre a blacklist.
+Fontes Lilita One e Nunito em `v2/fonts/` (licença OFL).
