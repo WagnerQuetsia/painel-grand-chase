@@ -138,18 +138,25 @@
     return own ? (own.list.length ? own : null) : window.GCSET.fixOf(sl, name);
   }
   const maskVal = (v, p) => !v ? '' : p ? (+v).toFixed(2).replace('.', ',') + '%' : String(Math.round(v));
+  // atributos fixos do personagem: os que ficam de fora (g.off ou além do máximo) vão para o fim da lista
+  function fixedState(sl, fxo, g) {
+    const max = Math.min(fxo.list.length, fxo.max || (sl.id === 'ring' ? 4 : fxo.list.length));   // anel: no máximo 4
+    let have = 0;
+    const list = fxo.list.map(f => { const off = (g.off || []).includes(f.k) || have >= max; if (!off) have++; return { ...f, off }; });
+    return { max, have, list: list.sort((a, b) => a.off - b.off) };
+  }
   const rolls = (sl, fxo) => (sl.rec || []).filter(r => !(fxo && fxo.list.some(f => f.k === r.k)));   // o que é fixo não se digita
   function itemRows(id, sl) {   // atributos de um item: os digitados + os fixos
     const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), rows = [];
     if (!(fxo && fxo.only)) for (const r of rolls(sl, fxo)) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p, range: r });
-    return rows.concat(fxo ? fxo.list.map(f => ({ ...f, off: (g.off || []).includes(f.k) })) : []);
+    return rows.concat(fxo ? fixedState(sl, fxo, g).list : []);
   }
   const closed = new Set();   // itens recolhidos (valem para todos os personagens, só em memória)
   const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   const badge = (sl, g) => {
     const fxo = fixOf(sl, g.n); if (!fxo?.only) return pctHTML(slotAvg(sl, g));
-    const have = fxo.list.filter(f => !(g.off || []).includes(f.k)).length;
-    return have === fxo.list.length ? '<i class="pct full">Fixo</i>' : `<i class="pct">${have} de ${fxo.list.length}</i>`;
+    const { have, max } = fixedState(sl, fxo, g);
+    return have === max ? '<i class="pct full">Fixo</i>' : `<i class="pct">${have} de ${max}</i>`;
   };
   const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${!closed.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${badge(sl, g)}</em></button>`;
   const foldAll = ids => `<button class="foldall" data-foldall="${ids.join(' ')}">${ids.every(i => closed.has(i)) ? 'Expandir todos' : 'Recolher todos'}</button>`;
@@ -160,14 +167,15 @@
       ${g.n ? `<button class="mini-btn" data-itemedit="${esc(sl.id)}" title="Editar o cadastro de ${esc(g.n)}">Editar item</button>` : ''}
       ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
     const inputs = fxo && fxo.only ? '' : rolls(sl, fxo).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
-    const fixed = fxo ? fxo.list.map(f => { const has = !(g.off || []).includes(f.k); return `<dt${has ? '' : ' class="off"'}><label class="have"><input type="checkbox" data-have="${esc(f.k)}" ${has ? 'checked' : ''}>${esc(f.k)}</label></dt><dd${has ? '' : ' class="off"'} title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`; }).join('') : '';
+    const st = fxo && fixedState(sl, fxo, g);
+    const fixed = st ? st.list.map(f => { const dim = f.off ? ' class="off"' : '', full = f.off && st.have >= st.max; return `<dt${dim}><label class="have"${full ? ` title="Máximo de ${st.max}: desmarque outro para trocar"` : ''}><input type="checkbox" data-have="${esc(f.k)}" ${f.off ? '' : 'checked'} ${full ? 'disabled' : ''}>${esc(f.k)}</label></dt><dd${dim} title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`; }).join('') : '';
     return `<div class="eslot" data-s="${esc(sl.id)}">${head}${open ? formHTML(sl) : ''}<dl class="pc"${closed.has(sl.id) || open ? ' hidden' : ''}>${inputs}${fixed}</dl></div>`;
   }
   // formulário de cadastro, dentro do próprio espaço
   let form = null;   // { sid, old, name, fixed, rolls, rows: [{ k, v, p }] }
   function openForm(sid, name) {
     const sl = slotList().find(x => x.id === sid), fxo = name ? fixOf(sl, name) : null;
-    form = { sid, who: cur, old: name || null, name: name || '', fixed: name ? !!fxo : true, rolls: !!fxo && !fxo.only, rows: fxo ? fxo.list.map(f => ({ k: f.k, v: maskVal(f.v, f.p).replace('%', ''), p: !!f.p })) : [{ k: '', v: '', p: false }] };
+    form = { sid, who: cur, old: name || null, name: name || '', fixed: name ? !!fxo : true, rolls: !!fxo && !fxo.only, max: String(fxo?.max || (fxo && sid === 'ring' && fxo.list.length > 4 ? 4 : '')), rows: fxo ? fxo.list.map(f => ({ k: f.k, v: maskVal(f.v, f.p).replace('%', ''), p: !!f.p })) : [{ k: '', v: '', p: false }] };
     closed.delete(sid); render(); $('.iform')?.scrollIntoView({ block: 'nearest' }); $('.iform [data-f="name"]')?.focus();
   }
   function formHTML(sl) {
@@ -177,6 +185,7 @@
       ${form.fixed ? `<datalist id="attrnames">${ATTR_NAMES.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
         ${form.rows.map((r, i) => `<div class="frow" data-i="${i}"><input data-f="k" list="attrnames" value="${esc(r.k)}" placeholder="Atributo" aria-label="Atributo"><input data-f="v" inputmode="decimal" value="${esc(r.v)}" placeholder="Valor" aria-label="Valor"><label title="Valor em porcentagem"><input type="checkbox" data-f="p" ${r.p ? 'checked' : ''}>%</label><button class="mini-btn" data-rowdel="${i}" aria-label="Tirar atributo">×</button></div>`).join('')}
         <button class="mini-btn" data-rowadd>+ atributo</button>
+        <label>Máximo por personagem<input data-f="max" inputmode="numeric" maxlength="2" value="${esc(form.max)}" placeholder="todos"></label>
         <label class="chk"><input type="checkbox" data-f="rolls" ${form.rolls ? 'checked' : ''}> Também tem atributos que rolam</label>` : '<p class="hint">Você digita os valores em cada personagem; o % usa a faixa deste espaço.</p>'}
       <div class="fbtns"><button class="mini-btn strong" data-formsave>Salvar item</button><button class="mini-btn" data-formcancel>Cancelar</button>${form.old && !builtin ? '<button class="mini-btn danger" data-formdel>Excluir</button>' : ''}</div></div>`;
   }
@@ -190,7 +199,7 @@
     if (form.fixed && !list.length) return toast('Informe ao menos um atributo com valor.');
     D.catalog = D.catalog || {}; const items = D.catalog[sl.id] = D.catalog[sl.id] || {};
     if (form.old && form.old !== name) { delete items[form.old]; everyGear(sl.id, g => { if (g.n === form.old) g.n = name; }); }
-    items[name] = { only: form.fixed && !form.rolls, list };
+    items[name] = { only: form.fixed && !form.rolls, list, ...(+form.max > 0 && +form.max < list.length ? { max: +form.max } : {}) };
     if (!form.old && cur) {   // item novo já entra no personagem que está aberto
       D.chars = D.chars || {}; const c = D.chars[cur] = D.chars[cur] || {}; c.gear = c.gear || {};
       c.gear[sl.id] = { l: 0, v: {}, ...c.gear[sl.id], n: name };
@@ -208,6 +217,7 @@
     if (f === 'name') form.name = t.value;
     else if (f === 'fixed') { if (t.checked) { form.fixed = !!t.value; render(); $(`.iform [data-f="fixed"][value="${t.value}"]`)?.focus(); } }
     else if (f === 'rolls') form.rolls = t.checked;
+    else if (f === 'max') form.max = t.value = t.value.replace(/\D/g, '');
     else if (f === 'p') r.p = t.checked;
     else if (f === 'v') r.v = t.value;
     else if (f === 'k') { r.k = t.value; if (ATTR_NAMES.includes(t.value)) { r.p = !FLAT.includes(t.value); $('[data-f="p"]', row).checked = r.p; } }
@@ -232,7 +242,7 @@
     const g = c.gear[sl.id] = c.gear[sl.id] || { n: '', l: 0, v: {} }; g.v = g.v || {};
     if (t.dataset.gs != null) { g.n = t.value; delete g.off; }
     else if (t.dataset.have != null) {
-      const off = new Set(g.off || []); t.checked ? off.delete(t.dataset.have) : off.add(t.dataset.have);
+      const off = new Set(fixedState(sl, fixOf(sl, g.n), g).list.filter(f => f.off).map(f => f.k)); t.checked ? off.delete(t.dataset.have) : off.add(t.dataset.have);
       if (off.size) g.off = [...off]; else delete g.off;
     }
     else if (t.dataset.gl != null) { g.l = Math.min(18, Math.max(0, parseInt(t.value, 10) || 0)); t.value = g.l || ''; }

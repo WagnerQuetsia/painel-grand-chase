@@ -127,6 +127,9 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .eslot .have input { width: 15px; height: 15px; margin: 0; flex: none; accent-color: var(--done); }
 .set dd.off, .set dt.off { opacity: .4; }
 
+.eslot .iform input[data-f="max"] { flex: none; width: 70px; }
+.have input:disabled { cursor: default; }
+
 /* blacklist */
 .black { max-width: 640px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #nick { width: 100%; padding: 14px 18px; border-radius: 14px; border: 3px solid var(--raise); background: var(--slab); font: 400 24px 'Lilita', sans-serif; outline: 0; }
