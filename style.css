@@ -56,10 +56,8 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .key { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border-radius: 10px; text-align: left; font-weight: 800; background: var(--ground); border-bottom: 3px solid rgba(0,0,0,.35); }
 .key.weekly { --k: var(--weekly); } .key.daily { --k: var(--daily); }
 .key span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.key kbd { color: var(--k); }
 .key:hover { background: var(--raise); }
 .key[aria-pressed="true"] { background: var(--k); color: var(--on); border-bottom-color: transparent; transform: translateY(2px); }
-.key[aria-pressed="true"] kbd { color: var(--on); background: rgba(255,255,255,.4); }
 .key[aria-pressed="true"]::after { content: '✓'; font-weight: 800; }
 .key.hit { animation: hit .28s ease-out; }
 @keyframes hit { from { scale: 1.08; } to { scale: 1; } }
@@ -96,9 +94,6 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .black { max-width: 640px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #nick { width: 100%; padding: 14px 18px; border-radius: 14px; border: 3px solid var(--raise); background: var(--slab); font: 400 24px 'Lilita', sans-serif; outline: 0; }
 #nick:focus { border-color: var(--ink); }
-.whys { display: flex; gap: 6px; flex-wrap: wrap; }
-.whys button { padding: 5px 12px; border-radius: 999px; background: var(--slab); color: var(--soft); font-weight: 800; }
-.whys button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
 #results { min-height: 0; overflow: auto; }
 .verdict { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 18px; border-radius: 14px; margin-bottom: 10px; font-size: 16px; background: var(--slab); }
 .verdict.bad { background: var(--bad); color: #38060d; } .verdict.bad kbd { color: #38060d; }
@@ -106,7 +101,7 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .black ul { list-style: none; margin: 0; padding: 0; }
 .black li { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--raise); }
 .black li b { font: 400 17px 'Lilita', sans-serif; }
-.black li span { color: var(--soft); }
+.black li .note { color: var(--soft); }
 .black li .note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .black li button { padding: 5px 10px; border-radius: 8px; background: var(--slab); font-size: 12px; font-weight: 800; }
 

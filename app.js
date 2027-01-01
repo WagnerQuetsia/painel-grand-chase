@@ -12,14 +12,13 @@
     weekly: [{ id: 'vr', name: 'V rot.', grp: 'vazio', rotOpts: ['V1', 'V2', 'V3'], rotSel: 'V1' }, { id: 'v4', name: 'V4', grp: 'vazio' }, { id: 'w3', name: 'CA' }, { id: 'w4', name: 'Torre' }],
     daily: [{ id: 'd1', name: 'Claustro' }, { id: 'd2', name: 'Extinção' }, { id: 'd3', name: 'Fornalha' }, { id: 'd4', name: 'Altar' }, { id: 'd5', name: 'Berkas' }],
   });
-  const WHY = { ausente: 'Ausente', ajuda: 'Não ajuda', ambos: 'Ausente e não ajuda' };
   const SCN = { weekly: 'Semanais', daily: 'Diárias' };
   const $ = (s, el = document) => el.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
   // ---------- dados ----------
-  let D = read(), view = 'play', tab = 'missions', editing = false, cur = null, query = '', why = 'ausente';
+  let D = read(), view = 'play', tab = 'missions', editing = false, cur = null, query = '';
   function read() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* começa vazio */ }
     return d && typeof d === 'object' ? d : { v: 7 };
@@ -183,7 +182,7 @@
     const ms = missions(), id = cur;
     if (!id) return `<p class="nobody">Nenhum personagem ativo.</p>`;
     const n = pending(id, ms);
-    const keys = sc => ms.map((m, i) => m.sc !== sc ? '' : `<button class="key ${sc}" data-m="${i}" aria-pressed="${isDone(m, id)}">${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<span>${esc(m.name)}</span></button>`).join('');
+    const keys = sc => ms.map((m, i) => m.sc !== sc ? '' : `<button class="key ${sc}" data-m="${i}" aria-pressed="${isDone(m, id)}"><span>${esc(m.name)}</span></button>`).join('');
     const head = `<div class="who" style="--c:${color(id)}">${mini ? '<button class="step" data-step="-1" aria-label="Personagem anterior">&lt;</button>' : ''}${face(id)}<div class="info"><h2>${esc(NAME[id])}</h2><p>${mini ? '' : esc(cls(id)) + '<br>'}<b class="${n ? '' : 'ok'}">${n ? (n === 1 ? 'falta 1' : `faltam ${n}`) : 'tudo feito'}</b></p></div>${mini ? '<button class="step" data-step="1" aria-label="Próximo personagem">&gt;</button>' : ''}</div>`;
     const tabs = mini ? '' : `<div class="tabs" role="group" aria-label="O que mostrar"><button data-tab="missions" aria-pressed="${tab === 'missions'}">Missões</button><button data-tab="set" aria-pressed="${tab === 'set'}">Set <kbd>.</kbd></button></div>`;
     if (!mini && tab === 'set') return head + tabs + setHTML(id);
@@ -205,13 +204,13 @@
   function listResults() {
     const q = norm(query), found = matches(), exact = (D.blacklist || []).find(e => norm(e.nick) === q);
     const verdict = !q ? '' : exact
-      ? `<p class="verdict bad"><b>${esc(exact.nick)}</b> está na blacklist: ${esc(WHY[exact.why] || 'Ausente').toLowerCase()}.</p>`
+      ? `<p class="verdict bad"><b>${esc(exact.nick)}</b> está na blacklist.</p>`
       : `<p class="verdict ${found.length ? 'near' : 'good'}">${found.length ? `Nenhum nick igual a <b>${esc(query.trim())}</b>, mas há parecidos abaixo.` : `<b>${esc(query.trim())}</b> não está na blacklist.`}<span><kbd>Enter</kbd> adicionar</span></p>`;
-    return verdict + (found.length ? `<ul>${found.map(e => `<li><b>${esc(e.nick)}</b><span>${esc(WHY[e.why] || 'Ausente')}</span><span class="note">${esc(e.note || '')}</span><button data-del="${esc(e.id)}" title="Tirar da lista">Remover</button></li>`).join('')}</ul>`
+    return verdict + (found.length ? `<ul>${found.map(e => `<li><b>${esc(e.nick)}</b><span class="note">${esc(e.note || '')}</span><button data-del="${esc(e.id)}" title="Tirar da lista">Remover</button></li>`).join('')}</ul>`
       : q ? '' : '<p class="nobody">Ninguém na lista. Digite um nick acima para adicionar o primeiro.</p>');
   }
   const listHTML = () => `<div class="black"><input id="nick" type="search" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Digite o nick para conferir" aria-label="Nick do jogador" value="${esc(query)}">
-    <div class="whys" role="group" aria-label="Motivo ao adicionar">${Object.entries(WHY).map(([k, v]) => `<button data-why="${k}" aria-pressed="${why === k}">${v}</button>`).join('')}</div><div id="results">${listResults()}</div></div>`;
+    <div id="results">${listResults()}</div></div>`;
 
   function render() {
     const r = roster(), ms = missions();
@@ -274,7 +273,6 @@
     else if ('finish' in d) finish();
     else if ('next' in d) next(1);
     else if ('undo' in d) undo.pop()?.();
-    else if (d.why) { why = d.why; render(); $('#nick').focus(); }
     else if (d.del) {
       const i = (D.blacklist || []).findIndex(q => q.id === d.del); if (i < 0) return;
       const [x] = D.blacklist.splice(i, 1); save(); $('#results').innerHTML = listResults();
@@ -325,7 +323,7 @@
     const q = norm(query); D.blacklist = D.blacklist || [];
     if (D.blacklist.some(e => norm(e.nick) === q)) return toast('Esse nick já está na blacklist.');
     if (D.blacklist.length >= 500) return toast('A lista chegou a 500 nomes. Remova algum.');
-    const x = { id: 'b' + Date.now().toString(36), nick: query.trim().slice(0, 32), why, note: '', n: 1, ts: Date.now() };
+    const x = { id: 'b' + Date.now().toString(36), nick: query.trim().slice(0, 32), note: '', n: 1, ts: Date.now() };
     D.blacklist.unshift(x); save(); toast(`${x.nick} entrou na blacklist`); query = ''; render();
   }
   document.addEventListener('click', onClick);
