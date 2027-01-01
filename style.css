@@ -891,11 +891,6 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 
 /* ---- cartões: resumo ---- */
 
-.cstrip { display: flex; gap: 2px; flex: 1; min-width: 0; }
-.cstrip i { flex: 1; height: 14px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--tc) 40%, transparent); background: color-mix(in srgb, var(--tc) 85%, transparent); }
-.cstrip i.q0 { --tc: #5b6492; background: transparent; border-style: dashed; opacity: .5; }
-.cstrip i.qh { --tc: #8e97c4; background: color-mix(in srgb, var(--tc) 35%, transparent); }
-.cstrip i.q1 { --tc: #fbfcfc; } .cstrip i.q2 { --tc: #03bfef; } .cstrip i.q3 { --tc: #efdd04; } .cstrip i.q4 { --tc: #ee62f1; } .cstrip i.q5 { --tc: #ef317a; }
 
 .mp { color: var(--text); font-variant-numeric: tabular-nums; margin-left: 2px; }
 .mp.ok { color: var(--ok, #5ad19a); }
@@ -1071,9 +1066,7 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .eq .vrow { padding-block: calc(var(--rx, 0px) / 2); }
 .eq .vc.tot .tr { padding-block: 0; }
 /* completo sem rolagem (fixos/título) */
-.cstrip i.qf { --tc: #9fb0ff; background: color-mix(in srgb, var(--tc) 55%, transparent); border-color: color-mix(in srgb, var(--tc) 70%, transparent); }
 .mc.qf { --tc: #9fb0ff; }
-.cstrip i.qh { --tc: #8e97c4; background: color-mix(in srgb, var(--tc) 22%, transparent); }
 /* Vazio: fragmentos */
 #view:has(.igrid) { display: flex; flex-direction: column; overflow: hidden; }
 .itop { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-bottom: 14px; }

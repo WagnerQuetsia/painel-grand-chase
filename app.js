@@ -634,12 +634,6 @@
     tb.querySelectorAll('tbody tr, tfoot tr').forEach(tr => tr.cells[td.cellIndex]?.classList.add('hcol'));
   });
 
-  // missões do período: feitas / total (só colunas visíveis)
-  function missStats(id, sc) {
-    const ts = liveTasks(sc).filter(t => !isHidden(t.id)); let d = 0;
-    for (const t of ts) if (isDone(sc, t.id, id)) d++;
-    return { d, n: ts.length };
-  }
   // lista compacta: uma linha por personagem; a seta abre os status e o equipamento
   const openRows = new Set();   // linhas abertas (só em memória)
   const CHEV = '<svg class="lchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -659,39 +653,23 @@
       <button type="button" class="btn small" data-open="${c.id}">Editar equipamento</button></div>`;
   }
   function rowChar(c) {
-    const st = S.chars[c.id], info = INFO[c.id] || {}, q = charStats(c.id), w = missStats(c.id, 'weekly'), dl = missStats(c.id, 'daily'), open = openRows.has(c.id);
-    const strip = S.slots.map(sl => { const x = slotState(sl, st.gear[sl.id]); return `<i class="${x.cls}" title="${esc(sl.name)}${x.a != null ? ': ' + Math.round(x.a * 100) + '%' : x.cls === 'qf' ? ': atributos fixos' : x.has ? ': preenchido' : ': vazio'}"></i>`; }).join('');
-    const mp = (l, m) => `<span class="mp${m.n && m.d === m.n ? ' ok' : ''}" title="${l === 'S' ? 'Semanais' : 'Diárias'} concluídas">${l} ${m.d}/${m.n}</span>`;
+    const st = S.chars[c.id], info = INFO[c.id] || {}, q = charStats(c.id), open = openRows.has(c.id);
     return `<div class="litem${open ? ' open' : ''}${st.on ? '' : ' off'}" data-id="${c.id}" style="--cbg:${info.bg || '#888'}">
       <button type="button" class="lrow" data-lexp="${c.id}" aria-expanded="${open}">${CHEV}${avatar(c)}
         <span class="lname"><b>${esc(c.name)}</b><small>${esc(clsName(c.id))}</small></span>
-        <span class="lbadges"><span class="bd">Lv. ${st.level}</span>${st.awk ? `<span class="bd aw a${st.awk}">D${st.awk}</span>` : ''}</span>
-        <span class="cstrip">${strip}</span>
+        <span class="lbadges"><span class="bd">Lv. ${st.level}</span>${st.awk ? `<span class="bd aw a${st.awk}">D${st.awk}</span>` : ''}${st.on ? '' : '<span class="bd off">fora</span>'}</span>
         <span class="lavg" title="${q.n} de ${q.total} espaços preenchidos · média das rolagens"><b class="lpct ${q.tier}">${q.pct == null ? '–' : q.pct + '%'}</b><small>${q.n}/${q.total}</small></span>
-        <span class="lmis">${st.on ? mp('S', w) + mp('D', dl) : '<span class="mp">fora</span>'}</span>
       </button>${open ? detailHTML(c) : ''}</div>`;
   }
   function renderList() {
     const box = $('#tbl'); box.parentElement.classList.remove('snug', 'mapmode'); box.style.width = '100%';
-    const list = S.order.map(id => BYID[id]), two = innerWidth >= 1000, half = Math.ceil(list.length / 2);
-    const cols = two ? [list.slice(0, half), list.slice(half)] : [list];
+    const list = S.order.map(id => BYID[id]);
     const all = list.length && list.every(c => openRows.has(c.id));
+    const top = $('.clist', box)?.scrollTop || 0;
     box.innerHTML = `<div class="clist"><div class="lbar"><button type="button" class="btn small ghost" data-lall="${all ? '0' : '1'}">${all ? 'Recolher todos' : 'Expandir todos'}</button></div>
-      <div class="lcols">${cols.map(l => `<div class="lcol">${l.map(rowChar).join('')}</div>`).join('')}</div></div>`;
-    fitList();
+      <div class="lcol">${list.map(rowChar).join('')}</div></div>`;
+    $('.clist', box).scrollTop = top;
   }
-  // linhas fechadas: altura calculada para a lista inteira caber na janela
-  function fitList() {
-    const g = document.querySelector('.clist'); if (!g || route !== 'personagens') return;
-    const rows = $$('.lcol', g)[0]?.children.length || 1, H = g.parentElement.clientHeight - $('.lbar', g).offsetHeight - 8;
-    g.style.setProperty('--lh', clamp(Math.floor(H / rows) - 6, 34, 46) + 'px');
-  }
-  let wasTwo = innerWidth >= 1000;
-  addEventListener('resize', () => {
-    const two = innerWidth >= 1000, changed = two !== wasTwo; wasTwo = two;
-    if (route === 'personagens' && S.charView !== 'mapa') { if (changed) renderList(); else fitList(); }
-  });
-
   // ---------- Detalhe do personagem (janela) ----------
   let curChar = null, onlyOn = false; const curTab = 'eq';   // só a aba Equipamentos (o código das runas fica guardado, sem uso)
   function openChar(id) { curChar = id; $('#cdlg').classList.add('open'); renderChar(); $('#cclose').focus(); }

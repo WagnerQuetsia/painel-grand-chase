@@ -33,7 +33,7 @@ srv.listen(0, async () => {
     await p.addInitScript(() => { localStorage.setItem('gcpanel.cloud', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() + 36e5, user: { id: 'u1', email: 'a@b.c', name: '' } })); localStorage.setItem('gcpanel.hb', String(Date.now())); localStorage.setItem('gcpanel.linked', 'u1'); });
     await p.route('**/*.supabase.co/**', r => r.fulfill({ json: r.request().url().includes('/perfis') ? [{ status: 'aprovado', admin: false }] : [] }));
     await p.goto(url); await p.waitForTimeout(500);
-    const chk = () => p.evaluate(() => [...document.querySelectorAll('.dtbl,#tbl,.clist')].some(s => s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1) || document.documentElement.scrollHeight > innerHeight + 1);
+    const chk = () => p.evaluate(() => [...document.querySelectorAll('.dtbl,#tbl')].some(s => s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1) || document.documentElement.scrollHeight > innerHeight + 1);
     const res = {};
     for (const r of ['missoes', 'personagens', 'blacklist']) { await p.click(`[data-route=${r}]`); await p.waitForTimeout(300); res[r] = await chk(); }
     await p.click('[data-route=missoes]'); await p.waitForTimeout(300);
