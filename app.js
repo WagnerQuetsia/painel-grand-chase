@@ -312,16 +312,23 @@
     else if (f === 'v' || f === 'lo' || f === 'hi') r[f] = t.value;
     else if (f === 'k') { r.k = t.value; if (ATTR_NAMES.includes(t.value)) { r.p = !FLAT.includes(t.value); $('[data-f="p"]', row).checked = r.p; } }
   }
+  // categorias do set; cada lista interna é uma coluna na edição em tela larga
+  const CATS = [[['arma', 'Arma'], ['armadura', 'Armadura']], [['acessorio', 'Acessórios']], [['joia', 'Joias']], [['titulo', 'Título']]];
+  function byCategory(slots, html) {   // html(espaço) devolve '' quando não há o que mostrar
+    return CATS.map(col => col.map(([grp, name]) => { const body = slots.filter(sl => sl.grp === grp).map(html).join(''); return body ? `<section class="cat"><h5>${name}</h5>${body}</section>` : ''; }).join(''))
+      .filter(Boolean).map(col => `<div class="col">${col}</div>`).join('');
+  }
   function setHTML(id) {
     const slots = slotList();
     const toggle = `<button class="editbtn" data-edit aria-pressed="${editing}">${editing ? 'Concluir edição' : 'Editar set'}</button>`;
-    if (editing) return `<div class="set editing">${toggle}<button class="mini-btn tolist" data-view="items">Cadastrar ou editar itens</button><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3><div class="ecols">${slots.map(sl => editSlotHTML(id, sl)).join('')}</div></div>`;
-    const items = [], ids = [], none = [], hid = hidden(id);
-    for (const sl of slots) {
+    if (editing) return `<div class="set editing">${toggle}<button class="mini-btn tolist" data-view="items">Cadastrar ou editar itens</button><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3><div class="ecols">${byCategory(slots, sl => editSlotHTML(id, sl))}</div></div>`;
+    const ids = [], none = [], hid = hidden(id);
+    const items = byCategory(slots, sl => {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
-      if (rows.length || g.n) { ids.push(sl.id); items.push(`<h4>${foldBtn(sl, g)}<small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${!unfolded.has(sl.id) ? '' : attrs(rows.filter(r => !hid[r.k]), true)}`); } else none.push(sl.name);
-    }
-    return `<div class="set">${toggle}${items.length ? `<h3 class="ih">Itens ${foldAll(ids)}</h3>${items.join('')}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : '<p class="nobody">Nenhum item cadastrado para este personagem.</p>'}</div>`;
+      if (rows.length || g.n) { ids.push(sl.id); return `<h4>${foldBtn(sl, g)}<small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${!unfolded.has(sl.id) ? '' : attrs(rows.filter(r => !hid[r.k]), true)}`; }
+      none.push(sl.name); return '';
+    });
+    return `<div class="set">${toggle}${items ? `<h3 class="ih">Itens ${foldAll(ids)}</h3>${items}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : '<p class="nobody">Nenhum item cadastrado para este personagem.</p>'}</div>`;
   }
   // grava o campo alterado; valores fora da faixa do jogo vão para o limite
   function setChange(t) {
