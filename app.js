@@ -114,11 +114,20 @@
   const gearOf = (id, sid) => ((D.chars || {})[id]?.gear || {})[sid] || {};
   const hidden = id => (D.chars || {})[id]?.hideAttr || {};
   const fmt = (v, p) => p ? v.toFixed(2).replace('.', ',') + '%' : Math.round(v).toLocaleString('pt-BR');
-  const attrs = rows => `<dl>${rows.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.v, r.p)}</dd>`).join('')}</dl>`;
+  // % de um atributo = posição do valor entre o mínimo e o máximo da faixa (0 % = mínimo, 100 % = máximo)
+  const fracOf = (v, r) => !v || !r ? null : r.hi > r.lo ? Math.min(1, Math.max(0, (v - r.lo) / (r.hi - r.lo))) : null;
+  const pctHTML = f => f == null ? '<i class="pct"></i>' : `<i class="pct ${f < .25 ? 'q1' : f < .5 ? 'q2' : f < .85 ? 'q3' : f < .95 ? 'q4' : 'q5'}">${Math.round(f * 100)}%</i>`;
+  function slotAvg(sl, g) {   // média das rolagens do item (atributo vazio conta 0)
+    const rs = (sl.rec || []).filter(r => r.hi > r.lo);
+    if (!rs.length || !Object.keys(g.v || {}).length || window.GCSET.fixOf(sl, g.n)?.only) return null;
+    return rs.reduce((a, r) => a + (fracOf(g.v[r.k], r) || 0), 0) / rs.length;
+  }
+  // pct: mostra a coluna de % (nos itens); nos totais ela não existe
+  const attrs = (rows, pct) => `<dl class="${pct ? 'pc' : ''}">${rows.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.v, r.p)}</dd>${pct ? pctHTML(fracOf(r.v, r.range)) : ''}`).join('')}</dl>`;
   const maskVal = (v, p) => !v ? '' : p ? (+v).toFixed(2).replace('.', ',') + '%' : String(Math.round(v));
   function itemRows(id, sl) {   // atributos de um item: os digitados + os fixos
     const g = gearOf(id, sl.id), fxo = window.GCSET.fixOf(sl, g.n), rows = [];
-    if (!(fxo && fxo.only)) for (const r of sl.rec || []) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p });
+    if (!(fxo && fxo.only)) for (const r of sl.rec || []) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p, range: r });
     return rows.concat(fxo ? fxo.list : []);
   }
   function totalsHTML(id) {
@@ -130,11 +139,11 @@
   function editSlotHTML(id, sl) {
     const g = gearOf(id, sl.id), fxo = window.GCSET.fixOf(sl, g.n), hid = hidden(id);
     const refine = !(fxo && fxo.only) && (sl.grp === 'arma' || sl.grp === 'armadura');
-    const head = `<h4>${esc(sl.name)}<span>${sl.opts ? `<select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${sl.opts.map(o => `<option ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : ''}
+    const head = `<h4><b>${esc(sl.name)} <em class="avg">${pctHTML(slotAvg(sl, g))}</em></b><span>${sl.opts ? `<select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${sl.opts.map(o => `<option ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : ''}
       ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
-    const inputs = fxo && fxo.only ? '' : (sl.rec || []).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>`).join('');
-    const fixed = fxo ? fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd title="Fixo do item">${fmt(f.v, f.p)}</dd>`).join('') : '';
-    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl>${inputs}${fixed}</dl></div>`;
+    const inputs = fxo && fxo.only ? '' : (sl.rec || []).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
+    const fixed = fxo ? fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`).join('') : '';
+    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc">${inputs}${fixed}</dl></div>`;
   }
   function setHTML(id) {
     const slots = slotList();
@@ -143,7 +152,7 @@
     const items = [], none = [], hid = hidden(id);
     for (const sl of slots) {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
-      if (rows.length || g.n) items.push(`<h4>${esc(sl.name)}<small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${attrs(rows.filter(r => !hid[r.k]))}`); else none.push(sl.name);
+      if (rows.length || g.n) items.push(`<h4><b>${esc(sl.name)} <em class="avg">${pctHTML(slotAvg(sl, g))}</em></b><small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${attrs(rows.filter(r => !hid[r.k]), true)}`); else none.push(sl.name);
     }
     return `<div class="set">${toggle}${totalsHTML(id)}${items.length ? `<h3>Itens</h3>${items.join('')}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : ''}</div>`;
   }
@@ -162,6 +171,8 @@
       x = x > 0 ? r.p ? Math.round(x * 100) / 100 : Math.round(x) : 0;
       if (x) g.v[r.k] = x; else delete g.v[r.k];
       t.value = maskVal(x, r.p);
+      t.closest('dd').nextElementSibling.outerHTML = pctHTML(fracOf(x, r));
+      box.querySelector('.avg').innerHTML = pctHTML(slotAvg(sl, g));
     }
     if (!g.n && !g.l && !Object.keys(g.v).length) delete c.gear[sl.id];
     save();
