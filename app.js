@@ -39,7 +39,7 @@
     eqHide: {},                          // derivado de eqItems: categorias totalmente ocultas (armadura, arma, acessorio, titulo, joia)
     paneHide: {},                        // Missões lado a lado: painéis ocultos { weekly?, daily? }
     eqItems: {},                         // itens (espaços) ocultos no modal: { [slotId]: true }
-    charView: 'cards',                   // Personagens: 'cards' | 'tabela'
+    charView: 'cards',                   // Personagens: 'cards' (lista compacta) | 'mapa'
     slots: DEFSLOTS(),                   // espaços fixos, na ordem do jogo (grp = arma | armadura | acessorio | joia)
     // cls = índice da classe (promoção); gear = { [slotId]: { n: nome, l: aprimoramento +N, v: { [atributo]: valor atual } } }; slots[].rec = atributos recomendados [{k, lo, hi, p}]
     chars: Object.fromEntries(CHARS.map(c => [c.id, { on: true, level: 90, awk: 0, cls: lastCls(c.id), gear: {}, runes: {}, note: '', hideAttr: {} }])),
@@ -365,11 +365,11 @@
     if (route === 'personagens') {
       v.innerHTML = `
         <div class="head">
-          <div><h1>Personagens</h1><p>Clique em um personagem para abrir os detalhes</p></div>
+          <div><h1>Personagens</h1><p>Clique na seta para ver status e equipamento</p></div>
           <div class="right">
             <button class="btn small" data-oopen title="Alterar a ordem dos personagens">↕ Ordenar</button>
             <div class="seg" role="group" aria-label="Visualização">
-              <button data-cview="cards">Cartões</button><button data-cview="mapa" title="Qualidade dos equipamentos de todos os personagens">Mapa de equipamentos</button>
+              <button data-cview="cards">Lista</button><button data-cview="mapa" title="Qualidade dos equipamentos de todos os personagens">Mapa de equipamentos</button>
             </div>
           </div>
         </div>
@@ -567,7 +567,7 @@
   }
   function renderChars() {
     for (const b of document.querySelectorAll('[data-cview]')) b.setAttribute('aria-pressed', String(b.dataset.cview === S.charView));
-    return S.charView === 'mapa' ? renderMap() : renderCards();
+    return S.charView === 'mapa' ? renderMap() : renderList();
   }
   // resumo da qualidade do equipamento de um personagem (média das rolagens dos espaços com valores)
   function charStats(id) {
@@ -627,31 +627,6 @@
     tbl.style.setProperty('--rh', clamp(Math.floor(avail / n), 18, 36) + 'px');
   }
   addEventListener('resize', () => { if (route === 'personagens' && S.charView === 'mapa') fitMap(); });
-  // cartões: escolhe colunas/linhas para caber tudo sem rolagem (modo compacto quando a altura é pouca)
-  function fitCards() {
-    const g = document.querySelector('.cgrid'); if (!g || route !== 'personagens' || S.charView !== 'cards') return;
-    const n = g.children.length; if (!n) return;
-    const cs = getComputedStyle(g), gap = 10, px = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-    g.style.gridTemplateColumns = ''; g.style.gridTemplateRows = ''; g.classList.remove('compact');
-    const W = g.clientWidth - px, H = g.parentElement.clientHeight - py;
-    const opts = [];
-    for (let c = 2; c <= 10; c++) { const r = Math.ceil(n / c), cw = (W - (c - 1) * gap) / c, ch = (H - (r - 1) * gap) / r; opts.push({ c, r, cw, ch }); }
-    const ok = (o, minW, minH) => o && o.cw >= minW && o.ch >= minH, o5 = opts.find(x => x.c === 5);
-    let o = null, compact = false;
-    if (ok(o5, 200, 160)) o = o5;
-    else if (ok(o5, 180, 100)) { o = o5; compact = true; }
-    else if ((o = opts.find(x => ok(x, 200, 160)))) { /* normal */ }
-    else if ((o = opts.find(x => ok(x, 180, 100)))) compact = true;
-    else { o = opts.filter(x => x.cw >= 180).sort((a, b) => b.ch - a.ch)[0] || opts[0]; compact = true; g.style.height = 'auto'; }
-    g.classList.toggle('compact', compact);
-    // cartões largos: avatar grande à esquerda e textos proporcionais à altura do cartão
-    const ch = Math.min(o.ch, 156);   // cartões não esticam para preencher a tela: ficam compactos, com avatar ao lado
-    const k = clamp(ch / 165, 1, 1.2), wide = o.cw / ch >= 1.5 && ch >= 135;
-    g.classList.toggle('wide', wide); g.style.setProperty('--k', k.toFixed(2));
-    g.style.setProperty('--av', clamp(ch * 0.42, 44, 68).toFixed(0) + 'px');
-    g.style.gridTemplateColumns = `repeat(${o.c}, minmax(0, 1fr))`; g.style.gridTemplateRows = `repeat(${o.r}, minmax(0, ${Math.floor(ch)}px))`;
-  }
-  addEventListener('resize', fitCards);
   // destaque da coluna sob o mouse
   document.addEventListener('mouseover', e => {
     const tb = e.target.closest?.('.gmap'); const old = $$('.gmap .hcol'); old.forEach(x => x.classList.remove('hcol'));
@@ -665,23 +640,57 @@
     for (const t of ts) if (isDone(sc, t.id, id)) d++;
     return { d, n: ts.length };
   }
-  function renderCards() {
-    const box = $('#tbl'); box.parentElement.classList.remove('snug', 'mapmode'); box.style.width = '100%';
-    box.innerHTML = `<div class="cgrid">${S.order.map(id => BYID[id]).map(c => {
-      const st = S.chars[c.id], info = INFO[c.id] || {}, q = charStats(c.id), w = missStats(c.id, 'weekly'), dl = missStats(c.id, 'daily');
-      const strip = S.slots.map(sl => { const g = st.gear[sl.id], a = slotAvg(sl, g), has = g && (g.n || g.l || Object.keys(g.v || {}).length); return `<i class="${a != null ? tierOf(a) : fullNoRoll(sl, g) ? 'qf' : has ? 'qh' : 'q0'}" title="${esc(sl.name)}${a != null ? ': ' + Math.round(a * 100) + '%' : fullNoRoll(sl, g) ? ': atributos fixos' : has ? ': preenchido' : ': vazio'}"></i>`; }).join('');
-      const mp = m => `<span class="mp${m.n && m.d === m.n ? ' ok' : ''}">${m.d}/${m.n}</span>`;
-      return `<div class="ccard ${st.on ? '' : 'off'}" data-id="${c.id}" data-open="${c.id}" tabindex="0" role="button" style="--cbg:${info.bg || '#888'};--cbd:${info.border || '#555'}" aria-label="Abrir detalhes de ${esc(c.name)}" title="Clique para abrir os detalhes">
-        <div class="ctop"><div class="cp">${avatar(c)}</div>
-          <div class="cm"><b>${esc(c.name)}</b><span class="ccls">${esc(clsName(c.id))}</span>
-            <div class="cbadges"><span class="bd">Lv. ${st.level}</span>${st.awk ? `<span class="bd aw a${st.awk}">D${st.awk}</span>` : ''}${st.on ? '' : '<span class="bd off">fora das missões</span>'}</div></div></div>
-        ${S.slots.length ? `<div class="csum">
-          <div class="cq ${q.tier}" title="${q.n} de ${q.total} espaços preenchidos${q.pct == null ? '' : ' · média das rolagens ' + q.pct + '%'}"><span class="cstrip">${strip}</span><span class="cqt"><b>${q.pct == null ? '–' : q.pct + '%'}</b><small>média · ${q.n}/${q.total} itens</small></span></div>
-          ${st.on ? `<div class="cmis" title="Missões concluídas neste período"><span>Semanais ${mp(w)}</span><span>Diárias ${mp(dl)}</span></div>` : ''}</div>` : ''}
-      </div>`;
-    }).join('')}</div>`;
-    fitCards();
+  // lista compacta: uma linha por personagem; a seta abre os status e o equipamento
+  const openRows = new Set();   // linhas abertas (só em memória)
+  const CHEV = '<svg class="lchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const slotState = (sl, g) => { const a = slotAvg(sl, g), has = g && (g.n || g.l || Object.keys(g.v || {}).length); return { a, has, cls: a != null ? tierOf(a) : fullNoRoll(sl, g) ? 'qf' : has ? 'qh' : 'q0' }; };
+  function detailHTML(c) {
+    const st = S.chars[c.id], hid = st.hideAttr || {};
+    const groups = ['arma', 'armadura', 'acessorio', 'joia', 'titulo'].map(grp => [grp, S.slots.filter(x => x.grp === grp)]).filter(([, l]) => l.length);
+    const slot = sl => {
+      const g = st.gear[sl.id] || {}, q = slotState(sl, st.gear[sl.id]), fxo = fixOf(sl, g.n);
+      const attrs = (fxo && fxo.only ? [] : sl.rec || []).filter(r => !hid[r.k] && (g.v || {})[r.k]).map(r => `<span class="lat ${tierOf(fracOf(g.v[r.k], r))}">${esc(lbl(r.k))} <b>${maskVal(g.v[r.k], r.p)}</b></span>`)
+        .concat((fxo ? fxo.list : []).map(f => `<span class="lat fix" title="Atributo fixo do item">${esc(lbl(f.k))} <b>${maskVal(f.v, f.p)}</b></span>`)).join('');
+      return `<div class="lslot"><div class="lsh"><span>${esc(sl.name)}</span>${q.a == null ? '' : `<b class="lpct ${q.cls}">${Math.round(q.a * 100)}%</b>`}</div>
+        <div class="lsn">${esc(g.n || 'Preenchido')}</div>${attrs ? `<div class="lats">${attrs}</div>` : ''}</div>`;
+    };
+    return `<div class="ldet"><div class="ltot">${totalsHTML(st)}</div>
+      ${groups.map(([grp, l]) => { const full = l.filter(x => slotState(x, st.gear[x.id]).has || fixOf(x, (st.gear[x.id] || {}).n)), none = l.filter(x => !full.includes(x)); return `<h4>${GRPN[grp] || grp}</h4>${full.length ? `<div class="lslots">${full.map(slot).join('')}</div>` : ''}${none.length ? `<p class="lnone">Vazio: ${none.map(x => esc(x.name)).join(', ')}</p>` : ''}`; }).join('')}
+      <button type="button" class="btn small" data-open="${c.id}">Editar equipamento</button></div>`;
   }
+  function rowChar(c) {
+    const st = S.chars[c.id], info = INFO[c.id] || {}, q = charStats(c.id), w = missStats(c.id, 'weekly'), dl = missStats(c.id, 'daily'), open = openRows.has(c.id);
+    const strip = S.slots.map(sl => { const x = slotState(sl, st.gear[sl.id]); return `<i class="${x.cls}" title="${esc(sl.name)}${x.a != null ? ': ' + Math.round(x.a * 100) + '%' : x.cls === 'qf' ? ': atributos fixos' : x.has ? ': preenchido' : ': vazio'}"></i>`; }).join('');
+    const mp = (l, m) => `<span class="mp${m.n && m.d === m.n ? ' ok' : ''}" title="${l === 'S' ? 'Semanais' : 'Diárias'} concluídas">${l} ${m.d}/${m.n}</span>`;
+    return `<div class="litem${open ? ' open' : ''}${st.on ? '' : ' off'}" data-id="${c.id}" style="--cbg:${info.bg || '#888'}">
+      <button type="button" class="lrow" data-lexp="${c.id}" aria-expanded="${open}">${CHEV}${avatar(c)}
+        <span class="lname"><b>${esc(c.name)}</b><small>${esc(clsName(c.id))}</small></span>
+        <span class="lbadges"><span class="bd">Lv. ${st.level}</span>${st.awk ? `<span class="bd aw a${st.awk}">D${st.awk}</span>` : ''}</span>
+        <span class="cstrip">${strip}</span>
+        <span class="lavg" title="${q.n} de ${q.total} espaços preenchidos · média das rolagens"><b class="lpct ${q.tier}">${q.pct == null ? '–' : q.pct + '%'}</b><small>${q.n}/${q.total}</small></span>
+        <span class="lmis">${st.on ? mp('S', w) + mp('D', dl) : '<span class="mp">fora</span>'}</span>
+      </button>${open ? detailHTML(c) : ''}</div>`;
+  }
+  function renderList() {
+    const box = $('#tbl'); box.parentElement.classList.remove('snug', 'mapmode'); box.style.width = '100%';
+    const list = S.order.map(id => BYID[id]), two = innerWidth >= 1000, half = Math.ceil(list.length / 2);
+    const cols = two ? [list.slice(0, half), list.slice(half)] : [list];
+    const all = list.length && list.every(c => openRows.has(c.id));
+    box.innerHTML = `<div class="clist"><div class="lbar"><button type="button" class="btn small ghost" data-lall="${all ? '0' : '1'}">${all ? 'Recolher todos' : 'Expandir todos'}</button></div>
+      <div class="lcols">${cols.map(l => `<div class="lcol">${l.map(rowChar).join('')}</div>`).join('')}</div></div>`;
+    fitList();
+  }
+  // linhas fechadas: altura calculada para a lista inteira caber na janela
+  function fitList() {
+    const g = document.querySelector('.clist'); if (!g || route !== 'personagens') return;
+    const rows = $$('.lcol', g)[0]?.children.length || 1, H = g.parentElement.clientHeight - $('.lbar', g).offsetHeight - 8;
+    g.style.setProperty('--lh', clamp(Math.floor(H / rows) - 6, 34, 46) + 'px');
+  }
+  let wasTwo = innerWidth >= 1000;
+  addEventListener('resize', () => {
+    const two = innerWidth >= 1000, changed = two !== wasTwo; wasTwo = two;
+    if (route === 'personagens' && S.charView !== 'mapa') { if (changed) renderList(); else fitList(); }
+  });
 
   // ---------- Detalhe do personagem (janela) ----------
   let curChar = null, onlyOn = false; const curTab = 'eq';   // só a aba Equipamentos (o código das runas fica guardado, sem uso)
@@ -1189,6 +1198,10 @@
     if (ms) { mapSort = ms.dataset.msort; renderMap(); return; }
     const cv = T.closest('[data-cview]');
     if (cv) { S.charView = cv.dataset.cview; save(); renderChars(); return; }
+    const lx = T.closest('[data-lexp]');
+    if (lx) { const id = lx.dataset.lexp; openRows.has(id) ? openRows.delete(id) : openRows.add(id); renderList(); $(`[data-lexp="${id}"]`)?.focus(); return; }
+    const la = T.closest('[data-lall]');
+    if (la) { openRows.clear(); if (la.dataset.lall === '1') for (const id of S.order) openRows.add(id); renderList(); return; }
     const op = T.closest('[data-open]');
     if (op) { openChar(op.dataset.open); return; }
     const nav = T.closest('[data-route]');
@@ -1245,7 +1258,6 @@
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && $('#cdlg').classList.contains('open') && !$('#modal').classList.contains('open')) {
       e.preventDefault(); stepChar(e.key === 'ArrowRight' ? 1 : -1); return;
     }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.ccard')) { e.preventDefault(); openChar(e.target.dataset.open); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('th.task')) { e.preventDefault(); toggleColumn(e.target.dataset.task, scOf(e.target)); }
     if (e.key === 'Escape' && $('#odlg')?.classList.contains('open')) { closeOrder(); return; }
     if (e.key === 'Escape') {
