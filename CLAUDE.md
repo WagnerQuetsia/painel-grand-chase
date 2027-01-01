@@ -20,6 +20,7 @@ Descrição e arquivos: `README.md`. Publicado pelo GitHub Pages a partir da `ma
 - Tudo fica em `localStorage` (`gcpanel.v1`) e sincroniza pelo `cloud.js`. O app altera o objeto salvo sem normalizar: preservar campos antigos e desconhecidos.
 - Set: `chars[id].gear[espaço] = { n, l, v, off }` (item, refino, atributos rolados, fixos não adquiridos).
 - Cadastro: `catalog[espaço][item] = { only, list: [{k, v, p}], max }`. Armas, armaduras e acessórios repetem o item em todos os espaços do grupo.
+- Padrão que rola editado na aba Itens: `rec[tipo] = [{k, lo, hi, p}]` (tipo: arma, armadura, acessorio, ring, necklace, anklet, earring).
 - Vazio rotativo: avança uma opção a cada reset semanal (`rotAt`).
 
 ## Segurança

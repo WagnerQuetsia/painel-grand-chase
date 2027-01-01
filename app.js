@@ -112,7 +112,10 @@
   const resetText = sc => `reseta em ${left(nextReset(sc) - Date.now())}`;
 
   // ---------- set: itens e edição ----------
-  const slotList = () => window.GCSET.DEFSLOTS().map(s => ({ ...s, ...(D.slots || []).find(x => x.id === s.id) }));
+  // tipo do espaço: armas, armaduras e acessórios compartilham padrão; brinco e piercing também
+  const secKey = sl => ['arma', 'armadura', 'acessorio', 'titulo'].includes(sl.grp) ? sl.grp : sl.id === 'piercing' ? 'earring' : sl.id;
+  const baseSlots = () => window.GCSET.DEFSLOTS().map(s => ({ ...s, ...(D.slots || []).find(x => x.id === s.id) }));
+  const slotList = () => baseSlots().map(s => ({ ...s, rec: (D.rec || {})[secKey(s)] || s.rec }));   // D.rec: padrão editado na aba Itens
   const gearOf = (id, sid) => ((D.chars || {})[id]?.gear || {})[sid] || {};
   const hidden = id => (D.chars || {})[id]?.hideAttr || {};
   const fmt = (v, p) => p ? v.toFixed(2).replace('.', ',') + '%' : Math.round(v).toLocaleString('pt-BR');
@@ -174,7 +177,7 @@
   function sections() {
     const title = { arma: 'Arma', armadura: 'Armaduras', acessorio: 'Acessórios', titulo: 'Título' }, out = new Map();
     for (const sl of slotList()) {
-      const key = title[sl.grp] ? sl.grp : sl.id === 'piercing' ? 'earring' : sl.id;
+      const key = secKey(sl);
       if (!out.has(key)) out.set(key, { key, name: title[sl.grp] || (key === 'earring' ? 'Brinco e Piercing' : sl.name), slots: [] });
       out.get(key).slots.push(sl);
     }
@@ -184,7 +187,7 @@
   const secNames = sec => [...new Set(sec.slots.flatMap(itemNames))];
   const ownerOf = (sec, name) => sec.slots.find(sl => Object.hasOwn(catalog(sl.id), name)) || sec.slots.find(sl => (sl.opts || []).includes(name)) || sec.slots[0];
   function itemHTML(sec, name) {
-    const fxo = fixOf(ownerOf(sec, name), name), editingThis = form && form.key === sec.key && form.old === name;
+    const fxo = fixOf(ownerOf(sec, name), name), editingThis = form && !form.pat && form.key === sec.key && form.old === name;
     if (editingThis) return `<li>${formHTML(sec)}</li>`;
     return `<li><div class="ihead"><b>${esc(name)}</b><small>${!fxo ? 'Roletável' : fxo.only ? 'Fixo' : 'Fixo e roletável'}</small><button class="mini-btn" data-itemedit="${esc(sec.key)}" data-name="${esc(name)}">Editar</button></div>
       ${fxo ? `<dl>${fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd>${fmt(f.v, f.p)}</dd>`).join('')}</dl>${fxo.max && fxo.max < fxo.list.length ? `<p class="hint">Máximo de ${fxo.max} por personagem</p>` : ''}` : ''}</li>`;
@@ -193,13 +196,13 @@
   function itemsHTML() {
     const all = sections(), every = all.every(x => opened.has(x.key));
     return `<div class="catalog"><div class="allbtns"><button class="mini-btn" data-secall="open"${every ? ' disabled' : ''}>Expandir todos</button><button class="mini-btn" data-secall="close"${opened.size ? '' : ' disabled'}>Recolher todos</button></div><div class="cols">${all.map(sec => {
-      const rec = sec.slots[0].rec || [], adding = form && form.key === sec.key && !form.old;
+      const rec = sec.slots[0].rec || [], adding = form && !form.pat && form.key === sec.key && !form.old;
       const open = opened.has(sec.key);
       const head = `<h3><button class="fold" data-sectoggle="${esc(sec.key)}" aria-expanded="${open}">${CHEV}<b>${esc(sec.name)}</b><small>${secNames(sec).length} ${secNames(sec).length === 1 ? 'item' : 'itens'}</small></button></h3>`;
       if (!open) return `<section class="isec" data-sec="${esc(sec.key)}">${head}</section>`;
       return `<section class="isec" data-sec="${esc(sec.key)}">${head}
         ${sec.slots.length > 1 ? `<p class="hint">${sec.slots.map(x => esc(x.name)).join(', ')}</p>` : ''}
-        ${rec.length ? `<details><summary>Padrão de atributos que rolam</summary><dl>${rec.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}</dd>`).join('')}</dl></details>` : ''}
+        ${form && form.pat && form.key === sec.key ? patHTML() : rec.length ? `<details><summary>Padrão de atributos que rolam${(D.rec || {})[sec.key] ? ' (editado)' : ''}</summary><dl>${rec.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}</dd>`).join('')}</dl><button class="mini-btn" data-patedit="${esc(sec.key)}">Editar padrão</button></details>` : ''}
         <ul>${secNames(sec).map(n => itemHTML(sec, n)).join('')}</ul>
         ${adding ? formHTML(sec) : `<button class="mini-btn" data-itemnew="${esc(sec.key)}">+ Novo item</button>`}</section>`;
     }).join('')}</div></div>`;
@@ -213,6 +216,35 @@
     render(); $('.iform')?.scrollIntoView({ block: 'nearest' }); $('.iform [data-f="name"]')?.focus();
   }
   const isBuiltin = (sec, name) => !!name && sec.slots.some(sl => (sl.opts || []).includes(name));
+  function openPattern(key) {
+    const num = (v, p) => maskVal(v, p).replace('%', '');
+    form = { pat: true, key, rows: section(key).slots[0].rec.map(r => ({ k: r.k, lo: num(r.lo, r.p), hi: num(r.hi, r.p), p: !!r.p })) };
+    render(); $('.iform')?.scrollIntoView({ block: 'nearest' }); $('.iform [data-f="lo"]')?.focus();
+  }
+  function patHTML() {
+    const cell = (r, f, label) => `<input data-f="${f}" inputmode="decimal" value="${esc(r[f])}" placeholder="${label}" aria-label="${esc(r.k)}: ${label}">`;
+    return `<div class="iform pform"><datalist id="attrnames">${ATTR_NAMES.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
+      <div class="frow head"><span>Atributo, mínimo e máximo</span></div>
+      ${form.rows.map((r, i) => `<div class="frow" data-i="${i}"><input data-f="k" list="attrnames" value="${esc(r.k)}" placeholder="Atributo" aria-label="Atributo">${cell(r, 'lo', 'mínimo')}${cell(r, 'hi', 'máximo')}<label title="Valor em porcentagem"><input type="checkbox" data-f="p" ${r.p ? 'checked' : ''}>%</label><button class="mini-btn" data-rowdel="${i}" aria-label="Tirar atributo">×</button></div>`).join('')}
+      <button class="mini-btn" data-rowadd>+ atributo</button>
+      <div class="fbtns"><button class="mini-btn strong" data-formsave>Salvar padrão</button><button class="mini-btn" data-formcancel>Cancelar</button>${(D.rec || {})[form.key] ? '<button class="mini-btn danger" data-patreset>Voltar ao original</button>' : ''}</div></div>`;
+  }
+  function setPattern(rec, text) {   // rec = null volta ao original
+    const key = form.key, before = JSON.stringify((D.rec || {})[key] || null);
+    const put = v => { D.rec = D.rec || {}; if (v) D.rec[key] = v; else delete D.rec[key]; };
+    put(rec);
+    undo.push(() => { put(JSON.parse(before)); save(); render(); toast('Desfeito'); });
+    save(); closeForm(); toast(text, true);
+  }
+  function savePattern() {
+    const n = v => Math.round((+String(v).replace('%', '').replace(',', '.') || 0) * 100) / 100;
+    const rec = form.rows.map(r => ({ k: r.k.trim().slice(0, 32), lo: n(r.lo), hi: n(r.hi), p: r.p })).filter(r => r.k);
+    if (!rec.length) return toast('Deixe ao menos um atributo.');
+    const bad = rec.find(r => r.hi <= 0 || r.lo > r.hi);
+    if (bad) return toast(`${bad.k}: informe um máximo maior que o mínimo.`);
+    if (new Set(rec.map(r => r.k)).size < rec.length) return toast('Há atributo repetido.');
+    setPattern(rec, 'Padrão salvo');
+  }
   function formHTML(sec) {
     const builtin = isBuiltin(sec, form.old);
     return `<div class="iform"><label>Nome<input data-f="name" maxlength="32" value="${esc(form.name)}" ${builtin ? 'readonly' : ''} placeholder="Nome do item"></label>
@@ -225,11 +257,13 @@
       <div class="fbtns"><button class="mini-btn strong" data-formsave>Salvar item</button><button class="mini-btn" data-formcancel>Cancelar</button>${form.old && !builtin ? '<button class="mini-btn danger" data-formdel>Excluir</button>' : ''}</div></div>`;
   }
   const closeForm = () => {
-    const { key, old } = form; form = null; render();
+    const { key, old, pat } = form; form = null; render();
+    if (pat) return $(`[data-patedit="${key}"]`)?.closest('details').querySelector('summary').focus();
     (old ? [...document.querySelectorAll(`.isec[data-sec="${key}"] [data-itemedit]`)].find(b => b.dataset.name === old) : $(`[data-itemnew="${key}"]`))?.focus();
   };
   const everyGear = (sid, fn) => { for (const c of Object.values(D.chars || {})) if (c.gear && c.gear[sid]) fn(c.gear[sid], c.gear); };
   function saveForm() {
+    if (form.pat) return savePattern();
     const sec = section(form.key), name = form.name.trim().slice(0, 32);
     if (!name) return toast('Dê um nome ao item.');
     if (name !== form.old && secNames(sec).includes(name)) return toast('Já existe um item com esse nome aqui.');
@@ -259,7 +293,7 @@
     else if (f === 'rolls') form.rolls = t.checked;
     else if (f === 'max') form.max = t.value = t.value.replace(/\D/g, '');
     else if (f === 'p') r.p = t.checked;
-    else if (f === 'v') r.v = t.value;
+    else if (f === 'v' || f === 'lo' || f === 'hi') r[f] = t.value;
     else if (f === 'k') { r.k = t.value; if (ATTR_NAMES.includes(t.value)) { r.p = !FLAT.includes(t.value); $('[data-f="p"]', row).checked = r.p; } }
   }
   function setHTML(id) {
@@ -420,7 +454,9 @@
     else if (d.itemnew) openForm(d.itemnew);
     else if (d.sectoggle) { opened.has(d.sectoggle) ? opened.delete(d.sectoggle) : opened.add(d.sectoggle); if (form?.key === d.sectoggle) form = null; render(); $(`[data-sectoggle="${d.sectoggle}"]`)?.focus(); }
     else if (d.secall) { if (d.secall === 'open') for (const x of sections()) opened.add(x.key); else { opened.clear(); form = null; } render(); }
-    else if ('rowadd' in d) { form.rows.push({ k: '', v: '', p: false }); render(); [...document.querySelectorAll('.frow [data-f="k"]')].pop()?.focus(); }
+    else if (d.patedit) openPattern(d.patedit);
+    else if ('patreset' in d) setPattern(null, 'Padrão original restaurado');
+    else if ('rowadd' in d) { form.rows.push({ k: '', v: '', lo: '', hi: '', p: false }); render(); [...document.querySelectorAll('.frow [data-f="k"]')].pop()?.focus(); }
     else if (d.rowdel != null) { form.rows.splice(+d.rowdel, 1); render(); }
     else if ('formsave' in d) saveForm();
     else if ('formcancel' in d) closeForm();

@@ -152,6 +152,12 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .isec h3 .fold b { font-weight: 400; }
 .isec h3 .fold small { margin-left: auto; font: 600 12px 'Nunito', sans-serif; color: var(--soft); }
 
+.pform .frow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px 26px; padding-bottom: 4px; }
+.pform .frow > [data-f="k"], .pform .frow.head > :first-child { grid-column: 1 / -1; }   /* o nome do atributo ocupa a linha inteira */
+.pform .frow.head { color: var(--soft); font-size: 11.5px; }
+.iform.pform input[data-f="lo"], .iform.pform input[data-f="hi"] { width: 100%; text-align: right; }
+.isec details > .mini-btn { margin-top: 8px; }
+
 /* blacklist */
 .black { max-width: 640px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #nick { width: 100%; padding: 14px 18px; border-radius: 14px; border: 3px solid var(--raise); background: var(--slab); font: 400 24px 'Lilita', sans-serif; outline: 0; }
