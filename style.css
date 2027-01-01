@@ -20,6 +20,7 @@ h1, h2, h3, p { margin: 0; }
 #nav button[aria-current="true"] { background: var(--ink); color: var(--ground); }
 #nav button[aria-current="true"] kbd { color: var(--ground); background: rgba(0,0,0,.12); }
 #score { display: flex; gap: 16px; color: var(--soft); }
+#score small { display: block; font: 600 11.5px/1.3 'Nunito', sans-serif; }
 #score b { font: 400 22px/1 'Lilita', sans-serif; margin-left: 4px; vertical-align: -2px; }
 #score .weekly b { color: var(--weekly); } #score .daily b { color: var(--daily); }
 .spacer { flex: 1; }
@@ -175,3 +176,15 @@ body.gated .side, body.gated main, body.gated #toast { display: none; }
   .roster { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); grid-auto-rows: 96px; }
   .black li .note { display: none; }
 }
+
+/* celular: pílula de troca de tela; na compacta, só o personagem e as missões */
+#mode { display: none; padding: 7px 14px; border-radius: 999px; background: var(--raise); font-weight: 800; }
+body.phone #mode { display: block; }
+body.phone #pip { display: none; }
+body.compact #nav, body.compact #score, body.compact .brand { display: none; }
+body.compact main { padding: 8px; }
+.compact .focus { overflow: visible; }
+.compact .key { min-height: 52px; font-size: 15px; }
+.compact .step { width: 52px; height: 60px; }
+.compact .acts button { min-height: 46px; flex: 1; justify-content: center; }
+.compact kbd { display: none; }

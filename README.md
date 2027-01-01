@@ -11,6 +11,8 @@ Teclas: `1`–`9` marcam missões, `0` marca tudo, `Enter` vai ao próximo pende
 
 Em **Editar set**, `+ Novo item…` cadastra um item (atributos fixos, roletáveis ou os dois); o cadastro vale para todos os personagens.
 
+No celular o painel abre na tela compacta; o botão **Painel completo** mostra o resto.
+
 ## Arquivos
 
 - `index.html`, `app.js`, `style.css`: o painel.

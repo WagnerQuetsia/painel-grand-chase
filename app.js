@@ -109,7 +109,10 @@
   const notches = (id, ms) => `<span class="notches">${ms.map(m => `<i class="${m.sc}${isDone(m, id) ? ' on' : ''}"></i>`).join('')}</span>`;
   const left = ms => { const h = Math.floor(ms / 36e5); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h` : `${Math.max(1, Math.floor(ms / 6e4))}min`; };
 
-  // ---------- set: totais, itens e edição ----------
+  const when = sc => new Date(nextReset(sc)).toLocaleString('pt-BR', { weekday: 'short', ...(sc === 'weekly' ? { day: '2-digit', month: '2-digit' } : {}), hour: '2-digit', minute: '2-digit' }).replace(/\./g, '').replace(/,/g, '');
+  const resetText = sc => `zera em ${left(nextReset(sc) - Date.now())} · ${when(sc)}`;
+
+  // ---------- set: itens e edição ----------
   const slotList = () => window.GCSET.DEFSLOTS().map(s => ({ ...s, ...(D.slots || []).find(x => x.id === s.id) }));
   const gearOf = (id, sid) => ((D.chars || {})[id]?.gear || {})[sid] || {};
   const hidden = id => (D.chars || {})[id]?.hideAttr || {};
@@ -140,12 +143,6 @@
     const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), rows = [];
     if (!(fxo && fxo.only)) for (const r of rolls(sl, fxo)) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p, range: r });
     return rows.concat(fxo ? fxo.list : []);
-  }
-  function totalsHTML(id) {
-    const sum = {}, hid = hidden(id);
-    for (const sl of slotList()) for (const r of itemRows(id, sl)) { sum[r.k] = sum[r.k] || { k: r.k, v: 0, p: r.p }; sum[r.k].v += r.v; }
-    const list = Object.values(sum).filter(r => !hid[r.k]);
-    return list.length ? `<h3>Totais</h3>${attrs(list)}` : '<p class="nobody">Nenhum atributo cadastrado para este personagem.</p>';
   }
   const closed = new Set();   // itens recolhidos (valem para todos os personagens, só em memória)
   const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -214,13 +211,13 @@
   function setHTML(id) {
     const slots = slotList();
     const toggle = `<button class="editbtn" data-edit aria-pressed="${editing}">${editing ? 'Concluir edição' : 'Editar set'}</button>`;
-    if (editing) return `<div class="set editing">${toggle}<div id="totals">${totalsHTML(id)}</div><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
+    if (editing) return `<div class="set editing">${toggle}<h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
     const items = [], ids = [], none = [], hid = hidden(id);
     for (const sl of slots) {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
       if (rows.length || g.n) { ids.push(sl.id); items.push(`<h4>${foldBtn(sl, g)}<small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${closed.has(sl.id) ? '' : attrs(rows.filter(r => !hid[r.k]), true)}`); } else none.push(sl.name);
     }
-    return `<div class="set">${toggle}${totalsHTML(id)}${items.length ? `<h3 class="ih">Itens ${foldAll(ids)}</h3>${items.join('')}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : ''}</div>`;
+    return `<div class="set">${toggle}${items.length ? `<h3 class="ih">Itens ${foldAll(ids)}</h3>${items.join('')}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : '<p class="nobody">Nenhum item cadastrado para este personagem.</p>'}</div>`;
   }
   // grava o campo alterado; valores fora da faixa do jogo vão para o limite
   function setChange(t) {
@@ -244,7 +241,6 @@
     if (!g.n && !g.l && !Object.keys(g.v).length) delete c.gear[sl.id];
     save();
     if (t.dataset.gs != null) { render(); $(`.eslot[data-s="${sl.id}"] [data-gs]`)?.focus(); }   // o item pode trazer atributos fixos
-    else $('#totals').innerHTML = totalsHTML(cur);
   }
   // enquanto digita: só números; nos percentuais a vírgula entra sozinha (666 vira 6,66)
   function sanitize(t) {
@@ -261,10 +257,10 @@
     if (!id) return `<p class="nobody">Nenhum personagem ativo.</p>`;
     const n = pending(id, ms);
     const keys = sc => ms.map((m, i) => m.sc !== sc ? '' : `<button class="key ${sc}" data-m="${i}" aria-pressed="${isDone(m, id)}"><span>${esc(m.name)}</span></button>`).join('');
-    const head = `<div class="who" style="--c:${color(id)}">${mini ? '<button class="step" data-step="-1" aria-label="Personagem anterior">&lt;</button>' : ''}${face(id)}<div class="info"><h2>${esc(NAME[id])}</h2><p>${mini ? '' : esc(cls(id)) + '<br>'}<b class="${n ? '' : 'ok'}">${n ? (n === 1 ? 'falta 1' : `faltam ${n}`) : 'tudo feito'}</b></p></div>${mini ? '<button class="step" data-step="1" aria-label="Próximo personagem">&gt;</button>' : ''}</div>`;
+    const head = `<div class="who" style="--c:${color(id)}">${mini ? '<button class="step" data-step="-1" aria-label="Personagem anterior">&lt;</button>' : ''}${face(id)}<div class="info"><h2>${esc(NAME[id])}</h2><p>${mini ? '' : esc(cls(id))}${n ? '' : `${mini ? '' : '<br>'}<b class="ok">tudo feito</b>`}</p></div>${mini ? '<button class="step" data-step="1" aria-label="Próximo personagem">&gt;</button>' : ''}</div>`;
     const tabs = mini ? '' : `<div class="tabs" role="group" aria-label="O que mostrar"><button data-tab="missions" aria-pressed="${tab === 'missions'}">Missões</button><button data-tab="set" aria-pressed="${tab === 'set'}">Set <kbd>.</kbd></button></div>`;
     if (!mini && tab === 'set') return head + tabs + setHTML(id);
-    return head + tabs + `${['weekly', 'daily'].map(sc => ms.some(m => m.sc === sc) ? `<h3>${SCN[sc]}<small>zera em ${left(nextReset(sc) - Date.now())}</small></h3><div class="keys">${keys(sc)}</div>` : '').join('')}
+    return head + tabs + `${['weekly', 'daily'].map(sc => ms.some(m => m.sc === sc) ? `<h3>${SCN[sc]}<small>${mini ? resetText(sc) : `zera em ${left(nextReset(sc) - Date.now())}`}</small></h3><div class="keys">${keys(sc)}</div>` : '').join('')}
       <div class="acts">${n ? '<button data-finish><kbd>0</kbd> Marcar tudo</button>' : ''}<button data-next><kbd>Enter</kbd> Próximo pendente</button>${undo.length ? '<button data-undo><kbd>⌫</kbd> Desfazer</button>' : ''}</div>`;
   }
   function playHTML() {
@@ -290,6 +286,11 @@
   const listHTML = () => `<div class="black"><input id="nick" type="search" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Digite o nick para conferir" aria-label="Nick do jogador" value="${esc(query)}">
     <div id="results">${listResults()}</div></div>`;
 
+  // no celular o painel abre na tela compacta (a mesma da mini janela), com opção de ver tudo
+  const phone = matchMedia('(max-width: 600px), (pointer: coarse) and (max-height: 500px)');
+  let wantFull = false;
+  const compact = () => phone.matches && !wantFull;
+  phone.addEventListener('change', () => render());
   function render() {
     const r = roster(), ms = missions();
     if (!r.includes(cur)) cur = r.find(id => pending(id, ms)) || r[0] || null;
@@ -297,7 +298,10 @@
     if (!editing || (form && form.who !== cur)) form = null;
     const a = document.activeElement, row = a?.closest('.frow'), at = a?.closest('.eslot') && a.matches('input') ? `.eslot[data-s="${a.closest('.eslot').dataset.s}"] ${row ? `.frow[data-i="${row.dataset.i}"] ` : ''}${['f', 'gv', 'gl'].filter(k => k in a.dataset).map(k => `[data-${k}="${a.dataset[k]}"]`).join('')}${a.type === 'radio' ? `[value="${a.value}"]` : ''}` : '';
     const panel = $('.focus'), top = panel && panel.dataset.c === cur ? panel.scrollTop : 0;
-    $('#view').innerHTML = view === 'list' ? listHTML() : playHTML();
+    document.body.classList.toggle('phone', phone.matches);
+    document.body.classList.toggle('compact', compact());
+    $('#mode').textContent = compact() ? 'Painel completo' : 'Tela compacta';
+    $('#view').innerHTML = compact() ? `<section class="focus mini" data-c="${cur}">${focusHTML(true)}</section>` : view === 'list' ? listHTML() : playHTML();
     if (top) $('.focus').scrollTop = top;
     if (at) $(at)?.focus();
     if (keep) { const i = $('#nick'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
@@ -305,9 +309,9 @@
     summary(r, ms); renderMini();
   }
   // o que falta aparece no topo, no título da aba e no ícone (visível no alt+tab)
-  function summary(r, ms) {
+  function summary(r = roster(), ms = missions()) {
     const count = sc => r.reduce((a, id) => a + pending(id, ms.filter(m => m.sc === sc)), 0), w = count('weekly'), d = count('daily');
-    $('#score').innerHTML = `<span class="weekly">Semanais <b>${w || '✓'}</b></span><span class="daily">Diárias <b>${d || '✓'}</b></span>`;
+    $('#score').innerHTML = [['weekly', w], ['daily', d]].map(([sc, n]) => `<span class="${sc}">${SCN[sc]} <b>${n || '✓'}</b><small>${resetText(sc)}</small></span>`).join('');
     document.title = w + d ? `(${w + d}) Grand Chase` : 'Tudo feito · Grand Chase';
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
     g.fillStyle = w + d ? '#dcb465' : '#94bd7c'; g.beginPath(); g.roundRect(0, 0, 64, 64, 14); g.fill();
@@ -346,6 +350,7 @@
     const d = b.dataset;
     if (d.view) { view = d.view; query = ''; render(); if (view === 'list') $('#nick').focus(); }
     else if (b.id === 'pip') openMini();
+    else if (b.id === 'mode') { wantFull = !wantFull; view = 'play'; tab = 'missions'; editing = false; render(); }
     else if (d.c) { cur = d.c; render(); }
     else if (d.step) move(+d.step);
     else if (d.tab) { tab = d.tab; editing = false; render(); }
@@ -435,7 +440,11 @@
     render();
   } };
   addEventListener('storage', e => { if (e.key === KEY && e.newValue) { D = read(); undo.length = 0; refresh(); render(); } });   // outra aba alterou
-  const tick = () => { if (refresh()) { undo.length = 0; render(); } };
+  const tick = () => {
+    if (refresh()) { undo.length = 0; return render(); }
+    summary(); renderMini();   // atualiza a contagem até o reset
+    if (compact() && !locked()) render();
+  };
   setInterval(tick, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); } });
   refresh(); render();
