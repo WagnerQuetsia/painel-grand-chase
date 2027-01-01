@@ -1,4 +1,4 @@
-/* Espaços de equipamento e atributos fixos: usado pelo painel clássico e pelo /v2/. */
+/* Espaços de equipamento e atributos fixos: usados pela aba Set. */
 window.GCSET = (function () {
   'use strict';
   // Acessórios e joias têm faixas próprias (Dano de Ataque pelas Costas vai só até 2,50)
