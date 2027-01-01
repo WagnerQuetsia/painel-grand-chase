@@ -183,7 +183,7 @@
     const head = `<h4>${foldBtn(sl, g)}<span><select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${itemNames(sl).map(o => `<option value="${esc(o)}" ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
       ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
     const grip = k => `draggable="true" data-attr="${esc(k)}" title="Arraste para mudar a ordem (ou Alt + ↑ ↓ no campo)"`;
-    const inputs = fxo && fxo.only ? '' : inOrder(sl, rolls(sl, fxo)).filter(r => !hid[r.k]).map(r => `<dt ${grip(r.k)}>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
+    const inputs = fxo && fxo.only ? '' : inOrder(sl, rolls(sl, fxo)).filter(r => !hid[r.k]).map(r => `<dt ${grip(r.k)}>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" data-pct="${maskVal((g.v || {})[r.k], r.p).replace('%', '')}" placeholder="${r.p ? '%' : '–'}" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
     const st = fxo && fixedState(sl, fxo, g);
     const fixed = st ? inOrder(sl, st.list).map(f => { const dim = f.off ? ' class="off"' : '', full = f.off && st.have >= st.max; return `<dt${dim} ${grip(f.k)}><label class="have"${full ? ` title="Máximo de ${st.max}: desmarque outro para trocar"` : ''}><input type="checkbox" data-have="${esc(f.k)}" ${f.off ? '' : 'checked'} ${full ? 'disabled' : ''}>${esc(f.k)}</label></dt><dd${dim} title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`; }).join('') : '';
     return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc"${unfolded.has(sl.id) ? '' : ' hidden'}>${inputs}${fixed}</dl></div>`;
@@ -228,17 +228,16 @@
   let form = null;   // { key (seção), old, name, fixed, rolls, max, rows: [{ k, v, p }] }
   function openForm(key, name) {
     const sec = section(key), sl = name ? ownerOf(sec, name) : sec.slots[0], fxo = name ? fixOf(sl, name) : null;
-    form = { key, old: name || null, name: name || '', fixed: name ? !!fxo : true, rolls: !!fxo && !fxo.only, max: String(fxo?.max || (fxo && sl.id === 'ring' && fxo.list.length > 4 ? 4 : '')), rows: fxo ? fxo.list.map(f => ({ k: f.k, v: maskVal(f.v, f.p).replace('%', ''), p: !!f.p })) : [{ k: '', v: '', p: false }] };
+    form = { key, old: name || null, name: name || '', fixed: name ? !!fxo : true, rolls: !!fxo && !fxo.only, max: String(fxo?.max || (fxo && sl.id === 'ring' && fxo.list.length > 4 ? 4 : '')), rows: fxo ? fxo.list.map(f => ({ k: f.k, v: maskVal(f.v, f.p), p: !!f.p })) : [{ k: '', v: '', p: false }] };
     render(); $('.iform')?.scrollIntoView({ block: 'nearest' }); $('.iform [data-f="name"]')?.focus();
   }
   const isBuiltin = (sec, name) => !!name && sec.slots.some(sl => (sl.opts || []).includes(name));
   function openPattern(key) {
-    const num = (v, p) => maskVal(v, p).replace('%', '');
-    form = { pat: true, key, rows: section(key).slots[0].rec.map(r => ({ k: r.k, lo: num(r.lo, r.p), hi: num(r.hi, r.p), p: !!r.p })) };
+    form = { pat: true, key, rows: section(key).slots[0].rec.map(r => ({ k: r.k, lo: maskVal(r.lo, r.p), hi: maskVal(r.hi, r.p), p: !!r.p })) };
     render(); $('.iform')?.scrollIntoView({ block: 'nearest' }); $('.iform [data-f="lo"]')?.focus();
   }
   function patHTML() {
-    const cell = (r, f, label) => `<input data-f="${f}" inputmode="decimal" value="${esc(r[f])}" placeholder="${label}" aria-label="${esc(r.k)}: ${label}">`;
+    const cell = (r, f, label) => `<input data-f="${f}" inputmode="decimal" value="${esc(r[f])}" placeholder="${label}${r.p ? ' %' : ''}" aria-label="${esc(r.k)}: ${label}">`;
     return `<div class="iform pform"><datalist id="attrnames">${ATTR_NAMES.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
       <div class="frow head"><span>Atributo, mínimo e máximo</span></div>
       ${form.rows.map((r, i) => `<div class="frow" data-i="${i}"><input data-f="k" list="attrnames" value="${esc(r.k)}" placeholder="Atributo" aria-label="Atributo">${cell(r, 'lo', 'mínimo')}${cell(r, 'hi', 'máximo')}<label title="Valor em porcentagem"><input type="checkbox" data-f="p" ${r.p ? 'checked' : ''}>%</label><button class="mini-btn" data-rowdel="${i}" aria-label="Tirar atributo">×</button></div>`).join('')}
@@ -266,7 +265,7 @@
     return `<div class="iform"><label>Nome<input data-f="name" maxlength="32" value="${esc(form.name)}" ${builtin ? 'readonly' : ''} placeholder="Nome do item"></label>
       <div class="kind" role="radiogroup" aria-label="Tipo do item"><label><input type="radio" name="kind" data-f="fixed" value="1" ${form.fixed ? 'checked' : ''}> Atributos fixos</label><label><input type="radio" name="kind" data-f="fixed" value="" ${form.fixed ? '' : 'checked'}> Roletáveis</label></div>
       ${form.fixed ? `<datalist id="attrnames">${ATTR_NAMES.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
-        ${form.rows.map((r, i) => `<div class="frow" data-i="${i}"><input data-f="k" list="attrnames" value="${esc(r.k)}" placeholder="Atributo" aria-label="Atributo"><input data-f="v" inputmode="decimal" value="${esc(r.v)}" placeholder="Valor" aria-label="Valor"><label title="Valor em porcentagem"><input type="checkbox" data-f="p" ${r.p ? 'checked' : ''}>%</label><button class="mini-btn" data-rowdel="${i}" aria-label="Tirar atributo">×</button></div>`).join('')}
+        ${form.rows.map((r, i) => `<div class="frow" data-i="${i}"><input data-f="k" list="attrnames" value="${esc(r.k)}" placeholder="Atributo" aria-label="Atributo"><input data-f="v" inputmode="decimal" value="${esc(r.v)}" placeholder="${r.p ? 'Valor %' : 'Valor'}" aria-label="Valor"><label title="Valor em porcentagem"><input type="checkbox" data-f="p" ${r.p ? 'checked' : ''}>%</label><button class="mini-btn" data-rowdel="${i}" aria-label="Tirar atributo">×</button></div>`).join('')}
         <button class="mini-btn" data-rowadd>+ atributo</button>
         <label>Máximo por personagem<input data-f="max" inputmode="numeric" maxlength="2" value="${esc(form.max)}" placeholder="todos"></label>
         <label class="chk"><input type="checkbox" data-f="rolls" ${form.rolls ? 'checked' : ''}> Também tem atributos que rolam</label>` : '<p class="hint">Você digita os valores em cada personagem; o % usa a faixa deste espaço.</p>'}
@@ -302,14 +301,21 @@
     undo.push(() => { [D.catalog, D.chars] = JSON.parse(before); save(); render(); toast('Desfeito'); });
     save(); closeForm(); toast(`${name} excluído`, true);
   }
-  function formInput(t) {
+  function formInput(t, typed) {
     const f = t.dataset.f, row = t.closest('.frow'), r = row && form.rows[+row.dataset.i];
     if (f === 'name') form.name = t.value;
     else if (f === 'fixed') { if (t.checked) { form.fixed = !!t.value; render(); $(`.iform [data-f="fixed"][value="${t.value}"]`)?.focus(); } }
     else if (f === 'rolls') form.rolls = t.checked;
     else if (f === 'max') form.max = t.value = t.value.replace(/\D/g, '');
-    else if (f === 'p') r.p = t.checked;
-    else if (f === 'v' || f === 'lo' || f === 'hi') r[f] = t.value;
+    else if (f === 'p') {   // os valores da linha ganham ou perdem o %
+      r.p = t.checked;
+      for (const k of ['v', 'lo', 'hi']) { const x = String(r[k] || '').replace('%', ''); r[k] = x && r.p ? x + '%' : x; }
+      render();
+    }
+    else if (f === 'v' || f === 'lo' || f === 'hi') {
+      if (r.p) withPct(t, t.value.replace(/[^\d,.]/g, ''), typed);
+      r[f] = t.value;
+    }
     else if (f === 'k') { r.k = t.value; if (ATTR_NAMES.includes(t.value)) { r.p = !FLAT.includes(t.value); $('[data-f="p"]', row).checked = r.p; } }
   }
   // categorias do set; cada lista interna é uma coluna na edição em tela larga
@@ -358,13 +364,23 @@
     else if (t.dataset.have != null) render();
   }
   // enquanto digita: só números; nos percentuais a vírgula entra sozinha (666 vira 6,66)
-  function sanitize(t) {
+  // mantém o % no fim do campo, com o cursor antes dele; apagar em cima do % apaga o último número
+  function withPct(t, text, typed) {
+    const back = typed === 'deleteContentBackward' && !t.value.includes('%') && t.dataset.pct === text;
+    const body = back ? text.slice(0, -1).replace(/,$/, '') : text;
+    t.value = body ? body + '%' : '';
+    t.dataset.pct = body;
+    t.setSelectionRange(body.length, body.length);
+  }
+  function sanitize(t, typed) {
     let x = t.value.replace('%', '');
     if (t.dataset.gv != null && t.inputMode === 'decimal') {
       const sl = slotList().find(q => q.id === t.closest('.eslot').dataset.s), r = (sl.rec || []).find(q => q.k === t.dataset.gv);
       const whole = r && r.hi >= 1 ? String(Math.floor(r.hi)).length : 1, d = x.replace(/\D/g, '').slice(0, whole + 2);
       x = d.length > whole ? d.slice(0, whole) + ',' + d.slice(whole) : d;
-    } else x = x.replace(/\D/g, '').slice(0, 5);
+      return withPct(t, x, typed);
+    }
+    x = x.replace(/\D/g, '').slice(0, 5);
     if (x !== t.value) t.value = x;
   }
   function focusHTML(mini) {
@@ -563,9 +579,9 @@
   document.addEventListener('dragover', e => { const t = dropOn(e); if (!t) return; e.preventDefault(); for (const o of document.querySelectorAll('.over')) o.classList.remove('over'); t.classList.add('over'); });
   document.addEventListener('drop', e => { const t = dropOn(e); if (!t) return; e.preventDefault(); const d = dragged; dragged = null; moveAttr(d.sid, d.k, t.dataset.attr); });
   document.addEventListener('dragend', () => { dragged = null; for (const o of document.querySelectorAll('.over')) o.classList.remove('over'); });
-  document.addEventListener('focusin', e => { const t = e.target; if (t.matches('.eslot input:not([type="checkbox"])') && !t.closest('.iform')) { t.value = t.value.replace('%', ''); t.select(); } });
+  document.addEventListener('focusin', e => { const t = e.target; if (t.matches('.eslot input:not([type="checkbox"])') && !t.closest('.iform')) { t.dataset.pct = t.value.replace('%', ''); t.select(); } });
   document.addEventListener('focusout', e => { const t = e.target; if (t.matches('.eslot input[inputmode="decimal"]') && t.value && !t.value.includes('%')) t.value += '%'; });
-  document.addEventListener('input', e => { if (e.target.closest('.iform')) formInput(e.target); else if (e.target.matches('.eslot input:not([type="checkbox"])')) sanitize(e.target); });
+  document.addEventListener('input', e => { if (e.target.closest('.iform')) formInput(e.target, e.inputType); else if (e.target.matches('.eslot input:not([type="checkbox"])')) sanitize(e.target, e.inputType); });
   document.addEventListener('input', e => { if (e.target.id === 'nick') { query = e.target.value; $('#results').innerHTML = listResults(); } });
 
   // usado pela sincronização quando chegam dados da nuvem
