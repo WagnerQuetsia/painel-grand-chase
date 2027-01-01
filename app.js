@@ -136,25 +136,29 @@
     const list = Object.values(sum).filter(r => !hid[r.k]);
     return list.length ? `<h3>Totais</h3>${attrs(list)}` : '<p class="nobody">Nenhum atributo cadastrado para este personagem.</p>';
   }
+  const closed = new Set();   // itens recolhidos (valem para todos os personagens, só em memória)
+  const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${!closed.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${pctHTML(slotAvg(sl, g))}</em></button>`;
+  const foldAll = ids => `<button class="foldall" data-foldall="${ids.join(' ')}">${ids.every(i => closed.has(i)) ? 'Expandir todos' : 'Recolher todos'}</button>`;
   function editSlotHTML(id, sl) {
     const g = gearOf(id, sl.id), fxo = window.GCSET.fixOf(sl, g.n), hid = hidden(id);
     const refine = !(fxo && fxo.only) && (sl.grp === 'arma' || sl.grp === 'armadura');
-    const head = `<h4><b>${esc(sl.name)} <em class="avg">${pctHTML(slotAvg(sl, g))}</em></b><span>${sl.opts ? `<select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${sl.opts.map(o => `<option ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : ''}
+    const head = `<h4>${foldBtn(sl, g)}<span>${sl.opts ? `<select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${sl.opts.map(o => `<option ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : ''}
       ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
     const inputs = fxo && fxo.only ? '' : (sl.rec || []).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
     const fixed = fxo ? fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`).join('') : '';
-    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc">${inputs}${fixed}</dl></div>`;
+    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc"${closed.has(sl.id) ? ' hidden' : ''}>${inputs}${fixed}</dl></div>`;
   }
   function setHTML(id) {
     const slots = slotList();
     const toggle = `<button class="editbtn" data-edit aria-pressed="${editing}">${editing ? 'Concluir edição' : 'Editar set'}</button>`;
-    if (editing) return `<div class="set">${toggle}<div id="totals">${totalsHTML(id)}</div>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
-    const items = [], none = [], hid = hidden(id);
+    if (editing) return `<div class="set">${toggle}<div id="totals">${totalsHTML(id)}</div><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
+    const items = [], ids = [], none = [], hid = hidden(id);
     for (const sl of slots) {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
-      if (rows.length || g.n) items.push(`<h4><b>${esc(sl.name)} <em class="avg">${pctHTML(slotAvg(sl, g))}</em></b><small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${attrs(rows.filter(r => !hid[r.k]), true)}`); else none.push(sl.name);
+      if (rows.length || g.n) { ids.push(sl.id); items.push(`<h4>${foldBtn(sl, g)}<small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${closed.has(sl.id) ? '' : attrs(rows.filter(r => !hid[r.k]), true)}`); } else none.push(sl.name);
     }
-    return `<div class="set">${toggle}${totalsHTML(id)}${items.length ? `<h3>Itens</h3>${items.join('')}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : ''}</div>`;
+    return `<div class="set">${toggle}${totalsHTML(id)}${items.length ? `<h3 class="ih">Itens ${foldAll(ids)}</h3>${items.join('')}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : ''}</div>`;
   }
   // grava o campo alterado; valores fora da faixa do jogo vão para o limite
   function setChange(t) {
@@ -280,6 +284,8 @@
     else if (d.step) move(+d.step);
     else if (d.tab) { tab = d.tab; editing = false; render(); }
     else if (d.edit != null) { editing = !editing; render(); }
+    else if (d.fold) { closed.has(d.fold) ? closed.delete(d.fold) : closed.add(d.fold); render(); $(`[data-fold="${d.fold}"]`)?.focus(); }
+    else if (d.foldall != null) { const ids = d.foldall.split(' '), open = ids.every(i => closed.has(i)); for (const i of ids) open ? closed.delete(i) : closed.add(i); render(); $('[data-foldall]')?.focus(); }
     else if (d.m != null) toggle(+d.m);
     else if ('finish' in d) finish();
     else if ('next' in d) next(1);
@@ -298,7 +304,7 @@
       if (field.closest('.eslot')) {
         if (e.key === 'Escape') { field.blur(); editing = false; render(); }
         else if (e.key === 'Enter') {
-          e.preventDefault(); const all = [...document.querySelectorAll('.eslot input, .eslot select')];
+          e.preventDefault(); const all = [...document.querySelectorAll('.eslot input, .eslot select')].filter(x => x.offsetParent);
           all[all.indexOf(field) + (e.shiftKey ? -1 : 1)]?.focus();
         }
         return;

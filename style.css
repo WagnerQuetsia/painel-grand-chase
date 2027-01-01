@@ -96,6 +96,13 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .pct.q1 { color: #e4e4e6; } .pct.q2 { color: #6cc3dd; } .pct.q3 { color: #dccf62; } .pct.q4 { color: #d58cd8; } .pct.q5 { color: #e2729b; }
 .eslot dd input { width: 78px; }
 
+.set h3.ih { display: flex; justify-content: space-between; align-items: center; }
+.foldall { font: 800 12px 'Nunito', sans-serif; color: var(--soft); padding: 4px 8px; border-radius: 8px; background: var(--raise); }
+.set h4 { align-items: center; }
+.fold { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; text-align: left; }
+.fold .chev { width: 13px; height: 13px; flex: none; color: var(--soft); }
+.fold[aria-expanded="true"] .chev { rotate: 90deg; }
+
 /* blacklist */
 .black { max-width: 640px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #nick { width: 100%; padding: 14px 18px; border-radius: 14px; border: 3px solid var(--raise); background: var(--slab); font: 400 24px 'Lilita', sans-serif; outline: 0; }
