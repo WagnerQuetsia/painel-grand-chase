@@ -1,8 +1,8 @@
-/* Painel v2 — azul de céu noturno, dourado para a semana, água para o dia, folha para o feito. */
+/* Painel v2 — grafite suave; dourado para a semana, água para o dia, folha para o feito (tons pouco saturados). */
 @font-face { font-family: 'Lilita'; src: url(fonts/lilita-one-latin-400-normal.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Nunito'; font-weight: 400 600; src: url(fonts/nunito-latin-600-normal.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Nunito'; font-weight: 700 900; src: url(fonts/nunito-latin-800-normal.woff2) format('woff2'); font-display: swap; }
-:root { color-scheme: dark; --ground: #152352; --slab: #1e3170; --raise: #2a418c; --ink: #f3f6ff; --soft: #a9b8ea; --weekly: #ffc933; --daily: #4fdcea; --done: #8be04e; --bad: #ff7a8a; }
+:root { color-scheme: dark; --ground: #2a2c30; --slab: #323539; --raise: #3f4248; --ink: #e4e4e6; --soft: #a4a7ad; --weekly: #dcb465; --daily: #7ebdc0; --done: #94bd7c; --bad: #d9898d; --on: #26282c; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: var(--ground); color: var(--ink); font: 600 14px/1.35 'Nunito', system-ui, sans-serif; }
@@ -13,7 +13,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 kbd { font: 800 11px/1 'Nunito', sans-serif; min-width: 18px; padding: 3px 5px; border-radius: 5px; background: rgba(0,0,0,.28); color: var(--soft); text-align: center; display: inline-block; }
 h1, h2, h3, p { margin: 0; }
 
-.side { display: flex; align-items: center; gap: 20px; padding: 8px 20px; background: rgba(0,0,0,.22); flex-wrap: wrap; }
+.side { display: flex; align-items: center; gap: 20px; padding: 8px 20px; background: rgba(0,0,0,.14); flex-wrap: wrap; }
 .brand { font: 400 22px/1 'Lilita', sans-serif; color: var(--weekly); }
 #nav { display: flex; gap: 2px; }
 #nav button { padding: 7px 14px; border-radius: 999px; font-weight: 800; color: var(--soft); }
@@ -37,7 +37,7 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .ph { display: grid; place-items: center; font: 400 20px 'Lilita', sans-serif; }
 .tile .nm { font: 400 15px/1 'Lilita', sans-serif; letter-spacing: .01em; }
 .tile.cur { border-color: var(--ink); background: var(--raise); }
-.tile.full { background: transparent; box-shadow: inset 0 0 0 1px rgba(139,224,78,.35); }
+.tile.full { background: transparent; box-shadow: inset 0 0 0 1px rgba(148,189,124,.35); }
 .tile.full .pic { filter: grayscale(.85) brightness(.65); }
 .tile.full .nm { color: var(--done); }
 .tile.full .nm::after { content: ' ✓'; font-family: 'Nunito'; font-weight: 800; }
@@ -59,8 +59,8 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .key span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key kbd { color: var(--k); }
 .key:hover { background: var(--raise); }
-.key[aria-pressed="true"] { background: var(--k); color: #14214a; border-bottom-color: transparent; transform: translateY(2px); }
-.key[aria-pressed="true"] kbd { color: #14214a; background: rgba(255,255,255,.4); }
+.key[aria-pressed="true"] { background: var(--k); color: var(--on); border-bottom-color: transparent; transform: translateY(2px); }
+.key[aria-pressed="true"] kbd { color: var(--on); background: rgba(255,255,255,.4); }
 .key[aria-pressed="true"]::after { content: '✓'; font-weight: 800; }
 .key.hit { animation: hit .28s ease-out; }
 @keyframes hit { from { scale: 1.08; } to { scale: 1; } }
@@ -68,6 +68,20 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
 .acts button { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px; background: var(--raise); font-weight: 800; font-size: 13px; }
 .nobody { color: var(--soft); padding: 16px 0; }
+
+.who .info { flex: 1; min-width: 0; }
+.step { flex: none; width: 30px; height: 44px; border-radius: 10px; background: var(--raise); font-weight: 900; font-size: 18px; }
+.mini .who { gap: 8px; }
+.tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--ground); }
+.tabs button { flex: 1; padding: 6px; border-radius: 9px; font-weight: 800; color: var(--soft); }
+.tabs button[aria-pressed="true"] { background: var(--raise); color: var(--ink); }
+.set h3 { margin: 6px 0 4px; }
+.set h4 { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0 2px; padding-top: 6px; border-top: 1px solid var(--raise); font: 800 13px 'Nunito', sans-serif; }
+.set h4 small { color: var(--soft); font-weight: 600; }
+.set dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; margin: 0; font-size: 13px; }
+.set dt { color: var(--soft); } .set dd { margin: 0; text-align: right; font-weight: 800; }
+.set .none { margin: 10px 0; font-size: 12px; color: var(--soft); }
+.set a { display: inline-block; margin-top: 10px; color: var(--soft); }
 
 /* quadro */
 .board { height: 100%; overflow: auto; --rh: max(19px, calc((100vh - 132px) / var(--rows))); }
@@ -124,10 +138,10 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .nav.acct svg { width: 18px; height: 18px; }
 .nav.acct .at { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
 .nav.acct small { font-size: 10.5px; } .nav.acct small.ok { color: var(--done); } .nav.acct small.err { color: var(--bad); }
-.abadge { min-width: 18px; border-radius: 999px; background: var(--weekly); color: #14214a; font-style: normal; font-size: 11px; text-align: center; }
+.abadge { min-width: 18px; border-radius: 999px; background: var(--weekly); color: var(--on); font-style: normal; font-size: 11px; text-align: center; }
 body.gated .side, body.gated main, body.gated #toast { display: none; }
 #gate { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; overflow: auto; background: var(--ground); }
-.modal-bg { display: none; position: fixed; inset: 0; z-index: 50; place-items: center; padding: 16px; background: rgba(5,10,30,.7); }
+.modal-bg { display: none; position: fixed; inset: 0; z-index: 50; place-items: center; padding: 16px; background: rgba(20,21,24,.65); }
 .modal-bg.open { display: grid; }
 .cmodal { width: min(440px, 100%); max-height: 92vh; overflow: auto; padding: 24px; border-radius: 18px; background: var(--slab); }
 .cmodal h2, .cmodal h3 { font-family: 'Lilita', sans-serif; font-weight: 400; margin: 8px 0; }
@@ -139,7 +153,7 @@ body.gated .side, body.gated main, body.gated #toast { display: none; }
 .aact, .arow, .amodes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .arow { flex-wrap: nowrap; }
 .btn, .amodes button { padding: 8px 14px; border-radius: 10px; background: var(--raise); font-weight: 800; }
-.btn.primary, .amodes button[aria-selected="true"] { background: var(--weekly); color: #14214a; }
+.btn.primary, .amodes button[aria-selected="true"] { background: var(--weekly); color: var(--on); }
 .avol { display: flex; gap: 8px; margin: 10px 0; } .avol small { display: block; color: var(--soft); }
 .arq { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; } .arq small { display: block; color: var(--soft); } .arq .abt { display: flex; gap: 6px; }
 

@@ -19,7 +19,7 @@
   const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
   // ---------- dados ----------
-  let D = read(), view = 'play', cur = null, query = '', why = 'ausente';
+  let D = read(), view = 'play', tab = 'missions', cur = null, query = '', why = 'ausente';
   function read() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* começa vazio */ }
     return d && typeof d === 'object' ? d : { v: 7 };
@@ -94,6 +94,9 @@
     apply(ms.map(m => [m, cur]), true, `${NAME[cur]}: tudo feito`); render(); advanceSoon();
   }
   function advanceSoon() { clearTimeout(advanceT); const was = cur; advanceT = setTimeout(() => { if (cur === was && !pending(was)) next(1); }, 550); }
+  function move(step) {   // anterior / seguinte na ordem, com ou sem pendência
+    const r = roster(); if (!r.length) return; cur = r[(r.indexOf(cur) + step + r.length) % r.length]; render();
+  }
   function next(step) {   // próximo personagem com algo pendente
     const r = roster(), ms = missions(), from = r.indexOf(cur);
     for (let k = 1; k <= r.length; k++) { const id = r[(from + k * step + r.length * k) % r.length]; if (pending(id, ms)) { cur = id; return render(); } }
@@ -107,13 +110,33 @@
   const notches = (id, ms) => `<span class="notches">${ms.map(m => `<i class="${m.sc}${isDone(m, id) ? ' on' : ''}"></i>`).join('')}</span>`;
   const left = ms => { const h = Math.floor(ms / 36e5); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h` : `${Math.max(1, Math.floor(ms / 6e4))}min`; };
 
+  // atributos do set: totais e cada item (somente leitura; a edição é no painel clássico)
+  function setHTML(id) {
+    const { DEFSLOTS, fixOf } = window.GCSET, st = (D.chars || {})[id] || {}, hid = st.hideAttr || {}, gear = st.gear || {};
+    const slots = DEFSLOTS().map(s => ({ ...s, ...(D.slots || []).find(x => x.id === s.id) }));
+    const fmt = (v, p) => p ? v.toFixed(2).replace('.', ',') + '%' : Math.round(v).toLocaleString('pt-BR');
+    const sum = {}, items = [], none = [];
+    for (const sl of slots) {
+      const g = gear[sl.id] || {}, fxo = fixOf(sl, g.n), rows = [];
+      if (!(fxo && fxo.only)) for (const r of sl.rec || []) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p });
+      if (fxo) rows.push(...fxo.list);
+      for (const r of rows) { sum[r.k] = sum[r.k] || { v: 0, p: r.p }; sum[r.k].v += r.v; }
+      if (rows.length || g.n) items.push(`<h4>${esc(sl.name)}<small>${esc(g.n || '')}</small></h4>${attrs(rows.filter(r => !hid[r.k]))}`); else none.push(sl.name);
+    }
+    function attrs(rows) { return `<dl>${rows.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.v, r.p)}</dd>`).join('')}</dl>`; }
+    const total = Object.entries(sum).filter(([k]) => !hid[k]).map(([k, x]) => ({ k, v: x.v, p: x.p }));
+    return `<div class="set">${total.length ? `<h3>Totais</h3>${attrs(total)}<h3>Itens</h3>${items.join('')}` : '<p class="nobody">Nenhum atributo cadastrado para este personagem.</p>'}
+      ${none.length && total.length ? `<p class="none">Vazio: ${none.map(esc).join(', ')}</p>` : ''}<a href="../">Editar no painel clássico</a></div>`;
+  }
   function focusHTML(mini) {
     const ms = missions(), id = cur;
     if (!id) return `<p class="nobody">Nenhum personagem ativo. Ative no painel clássico, em Personagens.</p>`;
     const n = pending(id, ms);
     const keys = sc => ms.map((m, i) => m.sc !== sc ? '' : `<button class="key ${sc}" data-m="${i}" aria-pressed="${isDone(m, id)}">${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<span>${esc(m.name)}</span></button>`).join('');
-    return `<div class="who" style="--c:${color(id)}">${face(id)}<div><h2>${esc(NAME[id])}</h2><p>${mini ? '' : esc(cls(id)) + '<br>'}<b class="${n ? '' : 'ok'}">${n ? (n === 1 ? 'falta 1' : `faltam ${n}`) : 'tudo feito'}</b></p></div></div>
-      ${['weekly', 'daily'].map(sc => ms.some(m => m.sc === sc) ? `<h3>${SCN[sc]}<small>zera em ${left(nextReset(sc) - Date.now())}</small></h3><div class="keys">${keys(sc)}</div>` : '').join('')}
+    const head = `<div class="who" style="--c:${color(id)}">${mini ? '<button class="step" data-step="-1" aria-label="Personagem anterior">&lt;</button>' : ''}${face(id)}<div class="info"><h2>${esc(NAME[id])}</h2><p>${mini ? '' : esc(cls(id)) + '<br>'}<b class="${n ? '' : 'ok'}">${n ? (n === 1 ? 'falta 1' : `faltam ${n}`) : 'tudo feito'}</b></p></div>${mini ? '<button class="step" data-step="1" aria-label="Próximo personagem">&gt;</button>' : ''}</div>`;
+    const tabs = mini ? '' : `<div class="tabs" role="group" aria-label="O que mostrar"><button data-tab="missions" aria-pressed="${tab === 'missions'}">Missões</button><button data-tab="set" aria-pressed="${tab === 'set'}">Set <kbd>.</kbd></button></div>`;
+    if (!mini && tab === 'set') return head + tabs + setHTML(id);
+    return head + tabs + `${['weekly', 'daily'].map(sc => ms.some(m => m.sc === sc) ? `<h3>${SCN[sc]}<small>zera em ${left(nextReset(sc) - Date.now())}</small></h3><div class="keys">${keys(sc)}</div>` : '').join('')}
       <div class="acts">${n ? '<button data-finish><kbd>0</kbd> Marcar tudo</button>' : ''}<button data-next><kbd>Enter</kbd> Próximo pendente</button>${undo.length ? '<button data-undo><kbd>⌫</kbd> Desfazer</button>' : ''}</div>`;
   }
   function playHTML() {
@@ -136,9 +159,9 @@
   function listResults() {
     const q = norm(query), found = matches(), exact = (D.blacklist || []).find(e => norm(e.nick) === q);
     const verdict = !q ? '' : exact
-      ? `<p class="verdict bad"><b>${esc(exact.nick)}</b> está na blacklist: ${esc(WHY[exact.why] || 'Ausente').toLowerCase()}, ${exact.n || 1}×.<span><kbd>Enter</kbd> somar mais uma</span></p>`
+      ? `<p class="verdict bad"><b>${esc(exact.nick)}</b> está na blacklist: ${esc(WHY[exact.why] || 'Ausente').toLowerCase()}.</p>`
       : `<p class="verdict ${found.length ? 'near' : 'good'}">${found.length ? `Nenhum nick igual a <b>${esc(query.trim())}</b>, mas há parecidos abaixo.` : `<b>${esc(query.trim())}</b> não está na blacklist.`}<span><kbd>Enter</kbd> adicionar</span></p>`;
-    return verdict + (found.length ? `<ul>${found.map(e => `<li><b>${esc(e.nick)}</b><span>${esc(WHY[e.why] || 'Ausente')}</span><span class="note">${esc(e.note || '')}</span><button data-plus="${esc(e.id)}" title="Aconteceu de novo">${e.n || 1}× +1</button><button data-del="${esc(e.id)}" title="Tirar da lista">Remover</button></li>`).join('')}</ul>`
+    return verdict + (found.length ? `<ul>${found.map(e => `<li><b>${esc(e.nick)}</b><span>${esc(WHY[e.why] || 'Ausente')}</span><span class="note">${esc(e.note || '')}</span><button data-del="${esc(e.id)}" title="Tirar da lista">Remover</button></li>`).join('')}</ul>`
       : q ? '' : '<p class="nobody">Ninguém na lista. Digite um nick acima para adicionar o primeiro.</p>');
   }
   const listHTML = () => `<div class="black"><input id="nick" type="search" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Digite o nick para conferir" aria-label="Nick do jogador" value="${esc(query)}">
@@ -161,8 +184,8 @@
     $('#score').innerHTML = `<span class="weekly">Semanais <b>${w || '✓'}</b></span><span class="daily">Diárias <b>${d || '✓'}</b></span>`;
     document.title = w + d ? `(${w + d}) Grand Chase` : 'Tudo feito · Grand Chase';
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = w + d ? '#ffc933' : '#8be04e'; g.beginPath(); g.roundRect(0, 0, 64, 64, 14); g.fill();
-    g.fillStyle = '#14214a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 38px sans-serif'; g.fillText(w + d > 99 ? '99' : w + d || '✓', 32, 35);
+    g.fillStyle = w + d ? '#dcb465' : '#94bd7c'; g.beginPath(); g.roundRect(0, 0, 64, 64, 14); g.fill();
+    g.fillStyle = '#26282c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 38px sans-serif'; g.fillText(w + d > 99 ? '99' : w + d || '✓', 32, 35);
     $('#fav').href = c.toDataURL();
   }
   function flash(m) { const i = missions().findIndex(x => x.id === m.id); for (const doc of [document, mini?.document]) doc?.querySelector(`.key[data-m="${i}"]`)?.classList.add('hit'); }
@@ -178,7 +201,7 @@
   async function openMini() {
     if (mini) return mini.close();
     if (!window.documentPictureInPicture) return toast('A mini janela precisa do Chrome ou do Edge no computador.');
-    try { mini = await window.documentPictureInPicture.requestWindow({ width: 300, height: 470 }); }
+    try { mini = await window.documentPictureInPicture.requestWindow({ width: 300, height: 480 }); }
     catch (e) { return toast('O navegador não abriu a mini janela.'); }
     // o estilo vai copiado para dentro da janelinha (com o endereço completo das fontes)
     const css = mini.document.createElement('style'), base = new URL('fonts/', location.href).href;
@@ -199,6 +222,8 @@
     else if (b.id === 'pip') openMini();
     else if (d.c) { cur = d.c; render(); }
     else if (d.open) { cur = d.open; view = 'play'; render(); }
+    else if (d.step) move(+d.step);
+    else if (d.tab) { tab = d.tab; render(); }
     else if (d.m != null) toggle(+d.m);
     else if ('finish' in d) finish();
     else if ('next' in d) next(1);
@@ -206,7 +231,6 @@
     else if (d.cell) { const [id, i] = d.cell.split(':'), m = missions()[+i], v = !isDone(m, id); apply([[m, id]], v, `${NAME[id]}: ${m.name} ${v ? 'feita' : 'desmarcada'}`); render(); }
     else if (d.col) { const m = missions()[+d.col], r = roster(), v = r.some(id => !isDone(m, id)); apply(r.map(id => [m, id]), v, `${m.name}: ${v ? 'marcada' : 'desmarcada'} em todos`); render(); }
     else if (d.why) { why = d.why; render(); $('#nick').focus(); }
-    else if (d.plus) { const x = (D.blacklist || []).find(q => q.id === d.plus); if (x) { x.n = (x.n || 1) + 1; x.ts = Date.now(); save(); $('#results').innerHTML = listResults(); } }
     else if (d.del) {
       const i = (D.blacklist || []).findIndex(q => q.id === d.del); if (i < 0) return;
       const [x] = D.blacklist.splice(i, 1); save(); $('#results').innerHTML = listResults();
@@ -227,6 +251,8 @@
     if (e.key === '/') { e.preventDefault(); view = 'list'; render(); $('#nick').focus(); return; }
     if (e.key === 'Escape') { view = 'play'; return render(); }
     if (view !== 'play' && e.currentTarget === document) return;
+    if (e.key === '.') { tab = tab === 'set' ? 'missions' : 'set'; return render(); }
+    if (e.currentTarget !== document && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return move(e.key === 'ArrowLeft' ? -1 : 1); }
     if (/^[1-9]$/.test(e.key)) toggle(+e.key - 1);
     else if (e.key === '0') finish();
     else if (e.key === 'Enter') { if (e.target.matches?.('button:focus-visible:not(.tile)')) return; e.preventDefault(); next(e.shiftKey ? -1 : 1); }
@@ -245,11 +271,10 @@
   }
   function addNick() {
     const q = norm(query); D.blacklist = D.blacklist || [];
-    let x = D.blacklist.find(e => norm(e.nick) === q);
-    if (x) { x.n = (x.n || 1) + 1; x.ts = Date.now(); D.blacklist.splice(D.blacklist.indexOf(x), 1); }
-    else if (D.blacklist.length >= 500) return toast('A lista chegou a 500 nomes. Remova algum.');
-    else x = { id: 'b' + Date.now().toString(36), nick: query.trim().slice(0, 32), why, note: '', n: 1, ts: Date.now() };
-    D.blacklist.unshift(x); save(); toast(`${x.nick}: ${x.n}× na blacklist`); query = ''; render();
+    if (D.blacklist.some(e => norm(e.nick) === q)) return toast('Esse nick já está na blacklist.');
+    if (D.blacklist.length >= 500) return toast('A lista chegou a 500 nomes. Remova algum.');
+    const x = { id: 'b' + Date.now().toString(36), nick: query.trim().slice(0, 32), why, note: '', n: 1, ts: Date.now() };
+    D.blacklist.unshift(x); save(); toast(`${x.nick} entrou na blacklist`); query = ''; render();
   }
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
