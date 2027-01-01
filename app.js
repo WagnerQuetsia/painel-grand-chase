@@ -180,8 +180,9 @@
   function editSlotHTML(id, sl) {
     const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), hid = hidden(id);
     const refine = !(fxo && fxo.only) && (sl.grp === 'arma' || sl.grp === 'armadura');
-    const head = `<h4>${foldBtn(sl, g)}<span><select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${itemNames(sl).map(o => `<option value="${esc(o)}" ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
-      ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
+    // recolhido: só informa o item; para trocar item ou refino é preciso abrir
+    const head = `<h4>${foldBtn(sl, g)}<span>${!unfolded.has(sl.id) ? `<small class="info-item">${esc(g.n || 'Sem item')}${g.l ? ' +' + g.l : ''}</small>` : `<select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${itemNames(sl).map(o => `<option value="${esc(o)}" ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+      ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}`}</span></h4>`;
     const grip = k => `draggable="true" data-attr="${esc(k)}" title="Arraste para mudar a ordem (ou Alt + ↑ ↓ no campo)"`;
     const inputs = fxo && fxo.only ? '' : inOrder(sl, rolls(sl, fxo)).filter(r => !hid[r.k]).map(r => `<dt ${grip(r.k)}>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" data-pct="${maskVal((g.v || {})[r.k], r.p).replace('%', '')}" placeholder="${r.p ? '%' : '–'}" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
     const st = fxo && fixedState(sl, fxo, g);
