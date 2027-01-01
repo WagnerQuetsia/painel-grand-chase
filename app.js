@@ -149,7 +149,7 @@
   const badge = (sl, g) => {
     const fxo = fixOf(sl, g.n); if (!fxo?.only) return pctHTML(slotAvg(sl, g));
     const have = fxo.list.filter(f => !(g.off || []).includes(f.k)).length;
-    return have === fxo.list.length ? '<i class="pct full">Completo</i>' : `<i class="pct">${have} de ${fxo.list.length}</i>`;
+    return have === fxo.list.length ? '<i class="pct full">Fixo</i>' : `<i class="pct">${have} de ${fxo.list.length}</i>`;
   };
   const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${!closed.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${badge(sl, g)}</em></button>`;
   const foldAll = ids => `<button class="foldall" data-foldall="${ids.join(' ')}">${ids.every(i => closed.has(i)) ? 'Expandir todos' : 'Recolher todos'}</button>`;

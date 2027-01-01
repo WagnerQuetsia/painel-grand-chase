@@ -104,7 +104,7 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .fold .chev { width: 13px; height: 13px; flex: none; color: var(--soft); }
 .fold[aria-expanded="true"] .chev { rotate: 90deg; }
 
-.pct.full { color: var(--done); }
+.pct.full { color: var(--soft); }
 .eslot h4 { flex-wrap: wrap; }
 .eslot h4 .fold { flex: 0 0 100%; }
 .eslot h4 > span { width: 100%; }
