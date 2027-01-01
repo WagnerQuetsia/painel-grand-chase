@@ -377,17 +377,17 @@ body.gated .app, body.gated #toast, body.gated #tip { display: none !important; 
 .lavg b { font-size: 13px; } .lavg small { font-size: 10.5px; color: var(--muted); }
 .lmis { flex: 0 0 6.8em; display: flex; justify-content: flex-end; gap: var(--s-2); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ldet { padding: var(--s-2) var(--s-3) var(--s-3); border-top: 1px solid var(--line); }
-.ltot { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); font-size: 12px; }
-.ltot .th { color: var(--muted); }
-.ltot .tr { display: inline-flex; gap: var(--s-1); } .ltot .tr.z { display: none; }
+.ltot { display: flex; flex-direction: column; gap: 1px; max-width: 240px; font-size: 12px; }
+.ltot .th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.ltot .tr { display: flex; justify-content: space-between; gap: var(--s-3); } .ltot .tr.z { display: none; }
 .ldet h4 { margin: var(--s-3) 0 var(--s-1); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .lslots { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--s-1); }
 .lslot { padding: var(--s-1) var(--s-2); background: var(--bg2); border-radius: var(--r-sm); font-size: 12px; min-width: 0; }
 .lnone { margin: var(--s-1) 0 0; font-size: 11.5px; color: var(--muted); opacity: .75; }
 .lsh { display: flex; justify-content: space-between; gap: var(--s-2); color: var(--muted); font-size: 11px; }
 .lsn { font-weight: 700; }
-.lats { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); }
-.lat { white-space: nowrap; font-size: 11.5px; color: var(--muted); }
+.lats { display: flex; flex-direction: column; }
+.lat { display: flex; justify-content: space-between; gap: var(--s-2); white-space: nowrap; font-size: 11.5px; color: var(--muted); }
 .lat b { color: var(--tc, var(--text)); }
 .lpct { color: var(--tc, var(--muted)); }
 .ldet > .btn { margin-top: var(--s-3); }
