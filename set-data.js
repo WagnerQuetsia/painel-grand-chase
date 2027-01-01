@@ -21,7 +21,7 @@ window.GCSET = (function () {
     anklet: { Apocalipse: { only: true, list: [fx('Acerto Crítico', 2.5, 1), fx('Resistência a Contaminação', 2, 1)] } },
     earring: CAOS_FX, piercing: CAOS_FX,
   };
-  const fixOf = (sl, n) => { const m = FIXED[sl.id]; return m ? (m[n] || m['*'] || null) : null; };
+  const fixOf = (sl, n) => { const m = n && FIXED[sl.id]; return m ? (m[n] || m['*'] || null) : null; };
   function DEFSLOTS() {
     const BV = ['Berkas', 'Vazio'];
     const L = (grp, arr) => arr.map(([id, name, opts]) => ({ id, name, grp, rec: grp === 'titulo' ? [] : DEFREC(grp), ...((opts || (['arma', 'armadura', 'acessorio'].includes(grp) ? BV : null)) ? { opts: opts || BV } : {}) }));

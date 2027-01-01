@@ -119,15 +119,26 @@
   const pctHTML = f => f == null ? '<i class="pct"></i>' : `<i class="pct ${f < .25 ? 'q1' : f < .5 ? 'q2' : f < .85 ? 'q3' : f < .95 ? 'q4' : 'q5'}">${Math.round(f * 100)}%</i>`;
   function slotAvg(sl, g) {   // média das rolagens do item (atributo vazio conta 0)
     const rs = (sl.rec || []).filter(r => r.hi > r.lo);
-    if (!rs.length || !Object.keys(g.v || {}).length || window.GCSET.fixOf(sl, g.n)?.only) return null;
+    if (!rs.length || !Object.keys(g.v || {}).length || fixOf(sl, g.n)?.only) return null;
     return rs.reduce((a, r) => a + (fracOf(g.v[r.k], r) || 0), 0) / rs.length;
   }
   // pct: mostra a coluna de % (nos itens); nos totais ela não existe
   const attrs = (rows, pct) => `<dl class="${pct ? 'pc' : ''}">${rows.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.v, r.p)}</dd>${pct ? pctHTML(fracOf(r.v, r.range)) : ''}`).join('')}</dl>`;
+  // cadastro de itens: D.catalog[espaço][nome] = { only, list: [{ k, v, p }] }; sobrepõe os fixos que o painel já conhece
+  const ATTR_NAMES = ['Ataque', 'Ataque Especial', 'Defesa', 'Defesa Especial', 'HP', 'Vitalidade', 'Acerto Crítico', 'Dano Crítico', 'Dano de Ataque pelas Costas', 'Recuperação de MP/AP', 'Recuperação de HP', 'Resistência a Contaminação', 'Resistência a Dano Crítico', 'Esquiva', 'Ganho de GP'];
+  const FLAT = ['Ataque', 'Ataque Especial', 'Defesa', 'Defesa Especial', 'HP', 'Vitalidade'];   // os demais são %
+  const catalog = sid => (D.catalog || {})[sid] || {};
+  const itemNames = sl => [...new Set([...(sl.opts || []), ...Object.keys(catalog(sl.id))])];
+  function fixOf(sl, name) {
+    if (!name) return null;
+    const own = Object.hasOwn(catalog(sl.id), name) ? catalog(sl.id)[name] : null;
+    return own ? (own.list.length ? own : null) : window.GCSET.fixOf(sl, name);
+  }
   const maskVal = (v, p) => !v ? '' : p ? (+v).toFixed(2).replace('.', ',') + '%' : String(Math.round(v));
+  const rolls = (sl, fxo) => (sl.rec || []).filter(r => !(fxo && fxo.list.some(f => f.k === r.k)));   // o que é fixo não se digita
   function itemRows(id, sl) {   // atributos de um item: os digitados + os fixos
-    const g = gearOf(id, sl.id), fxo = window.GCSET.fixOf(sl, g.n), rows = [];
-    if (!(fxo && fxo.only)) for (const r of sl.rec || []) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p, range: r });
+    const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), rows = [];
+    if (!(fxo && fxo.only)) for (const r of rolls(sl, fxo)) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p, range: r });
     return rows.concat(fxo ? fxo.list : []);
   }
   function totalsHTML(id) {
@@ -138,21 +149,72 @@
   }
   const closed = new Set();   // itens recolhidos (valem para todos os personagens, só em memória)
   const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${!closed.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${pctHTML(slotAvg(sl, g))}</em></button>`;
+  const badge = (sl, g) => fixOf(sl, g.n)?.only ? '<i class="pct full">Completo</i>' : pctHTML(slotAvg(sl, g));
+  const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${!closed.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${badge(sl, g)}</em></button>`;
   const foldAll = ids => `<button class="foldall" data-foldall="${ids.join(' ')}">${ids.every(i => closed.has(i)) ? 'Expandir todos' : 'Recolher todos'}</button>`;
   function editSlotHTML(id, sl) {
-    const g = gearOf(id, sl.id), fxo = window.GCSET.fixOf(sl, g.n), hid = hidden(id);
+    const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), hid = hidden(id), open = form && form.sid === sl.id;
     const refine = !(fxo && fxo.only) && (sl.grp === 'arma' || sl.grp === 'armadura');
-    const head = `<h4>${foldBtn(sl, g)}<span>${sl.opts ? `<select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${sl.opts.map(o => `<option ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : ''}
+    const head = `<h4>${foldBtn(sl, g)}<span><select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${itemNames(sl).map(o => `<option value="${esc(o)}" ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="+">+ Novo item…</option></select>
+      ${g.n ? `<button class="mini-btn" data-itemedit="${esc(sl.id)}" title="Editar o cadastro de ${esc(g.n)}">Editar item</button>` : ''}
       ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
-    const inputs = fxo && fxo.only ? '' : (sl.rec || []).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
+    const inputs = fxo && fxo.only ? '' : rolls(sl, fxo).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
     const fixed = fxo ? fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`).join('') : '';
-    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc"${closed.has(sl.id) ? ' hidden' : ''}>${inputs}${fixed}</dl></div>`;
+    return `<div class="eslot" data-s="${esc(sl.id)}">${head}${open ? formHTML(sl) : ''}<dl class="pc"${closed.has(sl.id) || open ? ' hidden' : ''}>${inputs}${fixed}</dl></div>`;
+  }
+  // formulário de cadastro, dentro do próprio espaço
+  let form = null;   // { sid, old, name, fixed, rolls, rows: [{ k, v, p }] }
+  function openForm(sid, name) {
+    const sl = slotList().find(x => x.id === sid), fxo = name ? fixOf(sl, name) : null;
+    form = { sid, who: cur, old: name || null, name: name || '', fixed: name ? !!fxo : true, rolls: !!fxo && !fxo.only, rows: fxo ? fxo.list.map(f => ({ k: f.k, v: maskVal(f.v, f.p).replace('%', ''), p: !!f.p })) : [{ k: '', v: '', p: false }] };
+    closed.delete(sid); render(); $('.iform')?.scrollIntoView({ block: 'nearest' }); $('.iform [data-f="name"]')?.focus();
+  }
+  function formHTML(sl) {
+    const builtin = form.old && (sl.opts || []).includes(form.old);
+    return `<div class="iform"><label>Nome<input data-f="name" maxlength="32" value="${esc(form.name)}" ${builtin ? 'readonly' : ''} placeholder="Nome do item"></label>
+      <div class="kind" role="radiogroup" aria-label="Tipo do item"><label><input type="radio" name="kind" data-f="fixed" value="1" ${form.fixed ? 'checked' : ''}> Atributos fixos</label><label><input type="radio" name="kind" data-f="fixed" value="" ${form.fixed ? '' : 'checked'}> Roletáveis</label></div>
+      ${form.fixed ? `<datalist id="attrnames">${ATTR_NAMES.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
+        ${form.rows.map((r, i) => `<div class="frow" data-i="${i}"><input data-f="k" list="attrnames" value="${esc(r.k)}" placeholder="Atributo" aria-label="Atributo"><input data-f="v" inputmode="decimal" value="${esc(r.v)}" placeholder="Valor" aria-label="Valor"><label title="Valor em porcentagem"><input type="checkbox" data-f="p" ${r.p ? 'checked' : ''}>%</label><button class="mini-btn" data-rowdel="${i}" aria-label="Tirar atributo">×</button></div>`).join('')}
+        <button class="mini-btn" data-rowadd>+ atributo</button>
+        <label class="chk"><input type="checkbox" data-f="rolls" ${form.rolls ? 'checked' : ''}> Também tem atributos que rolam</label>` : '<p class="hint">Você digita os valores em cada personagem; o % usa a faixa deste espaço.</p>'}
+      <div class="fbtns"><button class="mini-btn strong" data-formsave>Salvar item</button><button class="mini-btn" data-formcancel>Cancelar</button>${form.old && !builtin ? '<button class="mini-btn danger" data-formdel>Excluir</button>' : ''}</div></div>`;
+  }
+  const closeForm = () => { const sid = form?.sid; form = null; render(); $(`.eslot[data-s="${sid}"] [data-gs]`)?.focus(); };
+  const everyGear = (sid, fn) => { for (const c of Object.values(D.chars || {})) if (c.gear && c.gear[sid]) fn(c.gear[sid], c.gear); };
+  function saveForm() {
+    const sl = slotList().find(x => x.id === form.sid), name = form.name.trim().slice(0, 32);
+    if (!name || name === '+') return toast('Dê um nome ao item.');
+    if (name !== form.old && itemNames(sl).includes(name)) return toast('Já existe um item com esse nome neste espaço.');
+    const list = !form.fixed ? [] : form.rows.map(r => ({ k: r.k.trim().slice(0, 32), v: Math.round((+String(r.v).replace('%', '').replace(',', '.') || 0) * 100) / 100, p: r.p })).filter(r => r.k && r.v > 0);
+    if (form.fixed && !list.length) return toast('Informe ao menos um atributo com valor.');
+    D.catalog = D.catalog || {}; const items = D.catalog[sl.id] = D.catalog[sl.id] || {};
+    if (form.old && form.old !== name) { delete items[form.old]; everyGear(sl.id, g => { if (g.n === form.old) g.n = name; }); }
+    items[name] = { only: form.fixed && !form.rolls, list };
+    if (!form.old && cur) {   // item novo já entra no personagem que está aberto
+      D.chars = D.chars || {}; const c = D.chars[cur] = D.chars[cur] || {}; c.gear = c.gear || {};
+      c.gear[sl.id] = { l: 0, v: {}, ...c.gear[sl.id], n: name };
+    }
+    save(); toast(`${name} salvo`); closeForm();
+  }
+  function deleteItem() {
+    const sid = form.sid, name = form.old, before = JSON.stringify([D.catalog, D.chars]);
+    delete D.catalog[sid][name]; everyGear(sid, (g, all) => { if (g.n !== name) return; g.n = ''; if (!g.l && !Object.keys(g.v || {}).length) delete all[sid]; });
+    undo.push(() => { [D.catalog, D.chars] = JSON.parse(before); save(); render(); toast('Desfeito'); });
+    save(); closeForm(); toast(`${name} excluído`, true);
+  }
+  function formInput(t) {
+    const f = t.dataset.f, row = t.closest('.frow'), r = row && form.rows[+row.dataset.i];
+    if (f === 'name') form.name = t.value;
+    else if (f === 'fixed') { if (t.checked) { form.fixed = !!t.value; render(); $(`.iform [data-f="fixed"][value="${t.value}"]`)?.focus(); } }
+    else if (f === 'rolls') form.rolls = t.checked;
+    else if (f === 'p') r.p = t.checked;
+    else if (f === 'v') r.v = t.value;
+    else if (f === 'k') { r.k = t.value; if (ATTR_NAMES.includes(t.value)) { r.p = !FLAT.includes(t.value); $('[data-f="p"]', row).checked = r.p; } }
   }
   function setHTML(id) {
     const slots = slotList();
     const toggle = `<button class="editbtn" data-edit aria-pressed="${editing}">${editing ? 'Concluir edição' : 'Editar set'}</button>`;
-    if (editing) return `<div class="set">${toggle}<div id="totals">${totalsHTML(id)}</div><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
+    if (editing) return `<div class="set editing">${toggle}<div id="totals">${totalsHTML(id)}</div><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
     const items = [], ids = [], none = [], hid = hidden(id);
     for (const sl of slots) {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
@@ -162,7 +224,8 @@
   }
   // grava o campo alterado; valores fora da faixa do jogo vão para o limite
   function setChange(t) {
-    const box = t.closest('.eslot'); if (!box || !cur) return;
+    const box = t.closest('.eslot'); if (!box || !cur || t.closest('.iform')) return;
+    if (t.dataset.gs != null && t.value === '+') return openForm(box.dataset.s);
     const sl = slotList().find(x => x.id === box.dataset.s);
     D.chars = D.chars || {}; const c = D.chars[cur] = D.chars[cur] || {}; c.gear = c.gear || {};
     const g = c.gear[sl.id] = c.gear[sl.id] || { n: '', l: 0, v: {} }; g.v = g.v || {};
@@ -231,9 +294,12 @@
     const r = roster(), ms = missions();
     if (!r.includes(cur)) cur = r.find(id => pending(id, ms)) || r[0] || null;
     const keep = view === 'list' && document.activeElement?.id === 'nick';
+    if (!editing || (form && form.who !== cur)) form = null;
+    const a = document.activeElement, row = a?.closest('.frow'), at = a?.closest('.eslot') && a.matches('input') ? `.eslot[data-s="${a.closest('.eslot').dataset.s}"] ${row ? `.frow[data-i="${row.dataset.i}"] ` : ''}${['f', 'gv', 'gl'].filter(k => k in a.dataset).map(k => `[data-${k}="${a.dataset[k]}"]`).join('')}${a.type === 'radio' ? `[value="${a.value}"]` : ''}` : '';
     const panel = $('.focus'), top = panel && panel.dataset.c === cur ? panel.scrollTop : 0;
     $('#view').innerHTML = view === 'list' ? listHTML() : playHTML();
     if (top) $('.focus').scrollTop = top;
+    if (at) $(at)?.focus();
     if (keep) { const i = $('#nick'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
     for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-current', String(b.dataset.view === view));
     summary(r, ms); renderMini();
@@ -284,6 +350,12 @@
     else if (d.step) move(+d.step);
     else if (d.tab) { tab = d.tab; editing = false; render(); }
     else if (d.edit != null) { editing = !editing; render(); }
+    else if (d.itemedit) openForm(d.itemedit, gearOf(cur, d.itemedit).n);
+    else if ('rowadd' in d) { form.rows.push({ k: '', v: '', p: false }); render(); [...document.querySelectorAll('.frow [data-f="k"]')].pop()?.focus(); }
+    else if (d.rowdel != null) { form.rows.splice(+d.rowdel, 1); render(); }
+    else if ('formsave' in d) saveForm();
+    else if ('formcancel' in d) closeForm();
+    else if ('formdel' in d) deleteItem();
     else if (d.fold) { closed.has(d.fold) ? closed.delete(d.fold) : closed.add(d.fold); render(); $(`[data-fold="${d.fold}"]`)?.focus(); }
     else if (d.foldall != null) { const ids = d.foldall.split(' '), open = ids.every(i => closed.has(i)); for (const i of ids) open ? closed.delete(i) : closed.add(i); render(); $('[data-foldall]')?.focus(); }
     else if (d.m != null) toggle(+d.m);
@@ -299,8 +371,13 @@
   let typed = '', typedT = 0;
   function onKey(e) {
     if (locked() || e.altKey || e.metaKey) return;
+    if (form && !e.target.closest?.('.iform')) { if (e.key === 'Escape') closeForm(); return; }   // cadastro aberto: sem atalhos
     const field = e.target.closest && e.target.closest('input, select, textarea');
     if (field) {
+      if (field.closest('.iform')) {
+        if (e.key === 'Escape') closeForm(); else if (e.key === 'Enter') { e.preventDefault(); saveForm(); }
+        return;
+      }
       if (field.closest('.eslot')) {
         if (e.key === 'Escape') { field.blur(); editing = false; render(); }
         else if (e.key === 'Enter') {
@@ -346,9 +423,9 @@
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', e => { if (e.target.closest('.eslot')) setChange(e.target); });
-  document.addEventListener('focusin', e => { const t = e.target; if (t.matches('.eslot input')) { t.value = t.value.replace('%', ''); t.select(); } });
+  document.addEventListener('focusin', e => { const t = e.target; if (t.matches('.eslot input') && !t.closest('.iform')) { t.value = t.value.replace('%', ''); t.select(); } });
   document.addEventListener('focusout', e => { const t = e.target; if (t.matches('.eslot input[inputmode="decimal"]') && t.value && !t.value.includes('%')) t.value += '%'; });
-  document.addEventListener('input', e => { if (e.target.matches('.eslot input')) sanitize(e.target); });
+  document.addEventListener('input', e => { if (e.target.closest('.iform')) formInput(e.target); else if (e.target.matches('.eslot input')) sanitize(e.target); });
   document.addEventListener('input', e => { if (e.target.id === 'nick') { query = e.target.value; $('#results').innerHTML = listResults(); } });
 
   // usado pela sincronização quando chegam dados da nuvem
