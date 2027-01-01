@@ -26,7 +26,7 @@ window.GCSET = (function () {
     const BV = ['Berkas', 'Vazio'];
     const L = (grp, arr) => arr.map(([id, name, opts]) => ({ id, name, grp, rec: grp === 'titulo' ? [] : DEFREC(grp), ...((opts || (['arma', 'armadura', 'acessorio'].includes(grp) ? BV : null)) ? { opts: opts || BV } : {}) }));
     const PIU = ['Piupiu', 'Enfraquecida', 'Completa', 'Perfeita', 'Caos'];
-    return [].concat(L('arma', [['weapon', 'Arma']]),
+    return [].concat(L('arma', [['weapon', 'Arma'], ['weapon2', 'Arma 2'], ['weapon3', 'Arma 3'], ['weapon4', 'Arma 4']]),
       L('armadura', [['helmet', 'Elmo'], ['upper', 'Peitoral'], ['lower', 'Calça'], ['gloves', 'Luvas'], ['boots', 'Botas'], ['cape', 'Capa']]),
       L('acessorio', [['acc1', 'Diadema'], ['acc2', 'Máscara'], ['acc3', 'Asas'], ['acc4', 'Facas'], ['acc5', 'Escudos']]),
       L('titulo', [['title', 'Título', ['V1', 'V2', 'V3', 'V4', 'Abissal']]]),

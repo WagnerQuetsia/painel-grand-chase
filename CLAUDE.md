@@ -22,6 +22,7 @@ Descrição e arquivos: `README.md`. Publicado pelo GitHub Pages a partir da `ma
 - Cadastro: `catalog[espaço][item] = { only, list: [{k, v, p}], max }`. Armas, armaduras e acessórios repetem o item em todos os espaços do grupo.
 - Padrão que rola editado na aba Itens: `rec[tipo] = [{k, lo, hi, p}]` (tipo: arma, armadura, acessorio, ring, necklace, anklet, earring).
 - Ordem dos atributos escolhida na edição do set: `attrOrder[tipo] = [nomes]`.
+- Armas: até 4 por personagem (`weapon`, `weapon2`…`weapon4`, quantidade em `chars[id].weapons`); o cadastro das extras é o de `weapon`.
 - Vazio rotativo: avança uma opção a cada reset semanal (`rotAt`).
 
 ## Segurança

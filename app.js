@@ -132,7 +132,8 @@
   // cadastro de itens: D.catalog[espaço][nome] = { only, list: [{ k, v, p }] }; sobrepõe os fixos que o painel já conhece
   const ATTR_NAMES = ['Ataque', 'Ataque Especial', 'Defesa', 'Defesa Especial', 'HP', 'Vitalidade', 'Acerto Crítico', 'Dano Crítico', 'Dano de Ataque pelas Costas', 'Recuperação de MP/AP', 'Recuperação de HP', 'Resistência a Contaminação', 'Resistência a Dano Crítico', 'Esquiva', 'Ganho de GP'];
   const FLAT = ['Ataque', 'Ataque Especial', 'Defesa', 'Defesa Especial', 'HP', 'Vitalidade'];   // os demais são %
-  const catalog = sid => (D.catalog || {})[sid] || {};
+  // as armas extras usam o mesmo cadastro da primeira
+  const catalog = sid => /^weapon\d$/.test(sid) ? { ...(D.catalog || {}).weapon, ...(D.catalog || {})[sid] } : (D.catalog || {})[sid] || {};
   const itemNames = sl => [...new Set([...(sl.opts || []), ...Object.keys(catalog(sl.id))])];
   function fixOf(sl, name) {
     if (!name) return null;
@@ -218,7 +219,7 @@
       const head = `<h3><button class="fold" data-sectoggle="${esc(sec.key)}" aria-expanded="${open}">${CHEV}<b>${esc(sec.name)}</b><small>${secNames(sec).length} ${secNames(sec).length === 1 ? 'item' : 'itens'}</small></button></h3>`;
       if (!open) return `<section class="isec" data-sec="${esc(sec.key)}">${head}</section>`;
       return `<section class="isec" data-sec="${esc(sec.key)}">${head}
-        ${sec.slots.length > 1 ? `<p class="hint">${sec.slots.map(x => esc(x.name)).join(', ')}</p>` : ''}
+        ${sec.slots.length > 1 && sec.key !== 'arma' ? `<p class="hint">${sec.slots.map(x => esc(x.name)).join(', ')}</p>` : ''}
         ${form && form.pat && form.key === sec.key ? patHTML() : rec.length ? `<details><summary>Padrão de atributos que rolam${(D.rec || {})[sec.key] ? ' (editado)' : ''}</summary><dl>${rec.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}</dd>`).join('')}</dl><button class="mini-btn" data-patedit="${esc(sec.key)}">Editar padrão</button></details>` : ''}
         <ul>${secNames(sec).map(n => itemHTML(sec, n)).join('')}</ul>
         ${adding ? formHTML(sec) : `<button class="mini-btn" data-itemnew="${esc(sec.key)}">+ Novo item</button>`}</section>`;
@@ -320,15 +321,31 @@
     else if (f === 'k') { r.k = t.value; if (ATTR_NAMES.includes(t.value)) { r.p = !FLAT.includes(t.value); $('[data-f="p"]', row).checked = r.p; } }
   }
   // categorias do set; cada lista interna é uma coluna na edição em tela larga
-  const CATS = [[['arma', 'Arma'], ['armadura', 'Armadura']], [['acessorio', 'Acessórios']], [['joia', 'Joias']], [['titulo', 'Título']]];
-  function byCategory(slots, html) {   // html(espaço) devolve '' quando não há o que mostrar
-    return CATS.map(col => col.map(([grp, name]) => { const body = slots.filter(sl => sl.grp === grp).map(html).join(''); return body ? `<section class="cat"><h5>${name}</h5>${body}</section>` : ''; }).join(''))
+  const CATS = [[['arma', 'Armas'], ['armadura', 'Armadura']], [['acessorio', 'Acessórios']], [['joia', 'Joias']], [['titulo', 'Título']]];
+  // cada personagem tem de 1 a 4 armas: aparecem a primeira, as já preenchidas e as que foram adicionadas
+  const MAXW = 4, weaponNo = sid => sid === 'weapon' ? 1 : +(/^weapon(\d)$/.exec(sid) || [])[1] || 0;
+  const weapons = id => Math.min(MAXW, Math.max(1, (D.chars || {})[id]?.weapons || 1, ...Object.keys((D.chars || {})[id]?.gear || {}).map(weaponNo)));
+  const charSlots = id => slotList().filter(sl => weaponNo(sl.id) <= weapons(id));
+  const weaponBtns = n => `<div class="wbtns">${n < MAXW ? '<button class="mini-btn" data-weapon="1">+ Arma</button>' : ''}${n > 1 ? `<button class="mini-btn" data-weapon="-1">Tirar arma ${n}</button>` : ''}</div>`;
+  function changeWeapons(step) {
+    const before = JSON.stringify((D.chars || {})[cur] || null), n = weapons(cur), at = cur;
+    D.chars = D.chars || {}; const c = D.chars[cur] = D.chars[cur] || {};
+    const had = step < 0 && c.gear && c.gear['weapon' + n];
+    if (step < 0 && c.gear) delete c.gear['weapon' + n];
+    c.weapons = Math.min(MAXW, Math.max(1, n + step));
+    if (step > 0) unfolded.add('weapon' + c.weapons);
+    if (had) undo.push(() => { D.chars[at] = JSON.parse(before); cur = at; save(); render(); toast('Desfeito'); });
+    save(); render(); if (had) toast(`Arma ${n} tirada`, true);
+    $(step > 0 ? `[data-fold="weapon${c.weapons}"]` : '[data-weapon]')?.focus();
+  }
+  function byCategory(slots, html, extra = {}) {   // html(espaço) devolve '' quando não há o que mostrar
+    return CATS.map(col => col.map(([grp, name]) => { const body = slots.filter(sl => sl.grp === grp).map(html).join(''); return body ? `<section class="cat"><h5>${name}</h5>${body}${extra[grp] || ''}</section>` : ''; }).join(''))
       .filter(Boolean).map(col => `<div class="col">${col}</div>`).join('');
   }
   function setHTML(id) {
-    const slots = slotList();
+    const slots = charSlots(id);
     const toggle = `<button class="editbtn" data-edit aria-pressed="${editing}">${editing ? 'Concluir edição' : 'Editar set'}</button>`;
-    if (editing) return `<div class="set editing">${toggle}<button class="mini-btn tolist" data-view="items">Cadastrar ou editar itens</button><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3><div class="ecols">${byCategory(slots, sl => editSlotHTML(id, sl))}</div></div>`;
+    if (editing) return `<div class="set editing">${toggle}<button class="mini-btn tolist" data-view="items">Cadastrar ou editar itens</button><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3><div class="ecols">${byCategory(slots, sl => editSlotHTML(id, sl), { arma: weaponBtns(weapons(id)) })}</div></div>`;
     const ids = [], none = [], hid = hidden(id);
     const items = byCategory(slots, sl => {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
@@ -494,6 +511,7 @@
     else if (d.itemnew) openForm(d.itemnew);
     else if (d.sectoggle) { opened.has(d.sectoggle) ? opened.delete(d.sectoggle) : opened.add(d.sectoggle); if (form?.key === d.sectoggle) form = null; render(); $(`[data-sectoggle="${d.sectoggle}"]`)?.focus(); }
     else if (d.secall) { if (d.secall === 'open') for (const x of sections()) opened.add(x.key); else { opened.clear(); form = null; } render(); }
+    else if (d.weapon) changeWeapons(+d.weapon);
     else if (d.patedit) openPattern(d.patedit);
     else if ('patreset' in d) setPattern(null, 'Padrão original restaurado');
     else if ('rowadd' in d) { form.rows.push({ k: '', v: '', lo: '', hi: '', p: false }); render(); [...document.querySelectorAll('.frow [data-f="k"]')].pop()?.focus(); }
