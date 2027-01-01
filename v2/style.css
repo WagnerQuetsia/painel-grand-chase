@@ -83,28 +83,6 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .set .none { margin: 10px 0; font-size: 12px; color: var(--soft); }
 .set a { display: inline-block; margin-top: 10px; color: var(--soft); }
 
-/* quadro */
-.board { height: 100%; overflow: auto; --rh: max(19px, calc((100vh - 132px) / var(--rows))); }
-.board table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.board thead th { position: sticky; top: 0; z-index: 1; background: var(--ground); padding: 0 0 6px; }
-.board thead th:first-child { width: 170px; text-align: left; font: 400 16px 'Lilita', sans-serif; }
-.board thead button { width: 100%; font: 400 15px/1.1 'Lilita', sans-serif; }
-.board thead small { display: block; font: 600 11px 'Nunito', sans-serif; color: var(--soft); }
-.board th.weekly button { color: var(--weekly); } .board th.daily button { color: var(--daily); }
-.board tbody tr { height: var(--rh); }
-.board tbody tr:nth-child(odd) { background: rgba(255,255,255,.035); }
-.board tbody tr:hover { background: var(--slab); }
-.board tbody th { text-align: left; padding: 0 6px; }
-.board tbody th button { display: flex; align-items: center; gap: 8px; font-weight: 800; }
-.board tbody th img, .board tbody th .ph { width: calc(var(--rh) - 5px); height: calc(var(--rh) - 5px); max-width: 30px; max-height: 30px; border-radius: 5px; }
-.board tr.full th span { color: var(--done); }
-.board td { text-align: center; padding: 0; }
-.dot { display: block; width: 100%; height: var(--rh); position: relative; }
-.dot::before { content: ''; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; width: 11px; height: 11px; border-radius: 4px; background: rgba(255,255,255,.13); }
-.dot:hover::before { background: rgba(255,255,255,.35); }
-.dot[aria-pressed="true"]::before { width: 15px; height: 15px; background: var(--weekly); }
-.dot.daily[aria-pressed="true"]::before { background: var(--daily); }
-
 /* blacklist */
 .black { max-width: 640px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #nick { width: 100%; padding: 14px 18px; border-radius: 14px; border: 3px solid var(--raise); background: var(--slab); font: 400 24px 'Lilita', sans-serif; outline: 0; }
@@ -162,6 +140,5 @@ body.gated .side, body.gated main, body.gated #toast { display: none; }
   .play { grid-template-columns: minmax(0, 1fr); height: auto; }
   .focus { order: -1; }
   .roster { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); grid-auto-rows: 96px; }
-  .board { height: auto; } .board table { min-width: 620px; }
   .black li .note { display: none; }
 }

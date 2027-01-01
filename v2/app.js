@@ -147,11 +147,6 @@
         <span class="pic">${face(id)}</span><span class="nm">${esc(NAME[id])}</span>${notches(id, ms)}</button>`;
     }).join('')}</div><section class="focus">${focusHTML()}</section></div>`;
   }
-  function boardHTML() {
-    const ms = missions(), r = roster();
-    return `<div class="board" style="--rows:${r.length}"><table><thead><tr><th scope="col">Personagem</th>${ms.map((m, i) => `<th scope="col" class="${m.sc}"><button data-col="${i}" title="Marcar ou desmarcar todos em ${esc(m.name)}">${esc(m.name)}<small>${r.filter(id => isDone(m, id)).length}/${r.length}</small></button></th>`).join('')}</tr></thead>
-      <tbody>${r.map(id => `<tr class="${pending(id, ms) ? '' : 'full'}"><th scope="row"><button data-open="${id}">${face(id)}<span>${esc(NAME[id])}</span></button></th>${ms.map((m, i) => `<td><button class="dot ${m.sc}" data-cell="${id}:${i}" aria-pressed="${isDone(m, id)}" aria-label="${esc(NAME[id] + ', ' + m.name)}"></button></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  }
   function matches() {
     const q = norm(query), all = D.blacklist || [];
     return q ? all.filter(e => norm(e.nick).includes(q)) : all;
@@ -171,9 +166,7 @@
     const r = roster(), ms = missions();
     if (!r.includes(cur)) cur = r.find(id => pending(id, ms)) || r[0] || null;
     const keep = view === 'list' && document.activeElement?.id === 'nick';
-    const scroll = $('.board')?.scrollTop;
-    $('#view').innerHTML = view === 'board' ? boardHTML() : view === 'list' ? listHTML() : playHTML();
-    if (scroll) { const b = $('.board'); if (b) b.scrollTop = scroll; }
+    $('#view').innerHTML = view === 'list' ? listHTML() : playHTML();
     if (keep) { const i = $('#nick'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
     for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-current', String(b.dataset.view === view));
     summary(r, ms); renderMini();
@@ -221,15 +214,12 @@
     if (d.view) { view = d.view; query = ''; render(); if (view === 'list') $('#nick').focus(); }
     else if (b.id === 'pip') openMini();
     else if (d.c) { cur = d.c; render(); }
-    else if (d.open) { cur = d.open; view = 'play'; render(); }
     else if (d.step) move(+d.step);
     else if (d.tab) { tab = d.tab; render(); }
     else if (d.m != null) toggle(+d.m);
     else if ('finish' in d) finish();
     else if ('next' in d) next(1);
     else if ('undo' in d) undo.pop()?.();
-    else if (d.cell) { const [id, i] = d.cell.split(':'), m = missions()[+i], v = !isDone(m, id); apply([[m, id]], v, `${NAME[id]}: ${m.name} ${v ? 'feita' : 'desmarcada'}`); render(); }
-    else if (d.col) { const m = missions()[+d.col], r = roster(), v = r.some(id => !isDone(m, id)); apply(r.map(id => [m, id]), v, `${m.name}: ${v ? 'marcada' : 'desmarcada'} em todos`); render(); }
     else if (d.why) { why = d.why; render(); $('#nick').focus(); }
     else if (d.del) {
       const i = (D.blacklist || []).findIndex(q => q.id === d.del); if (i < 0) return;
