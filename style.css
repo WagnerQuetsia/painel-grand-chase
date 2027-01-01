@@ -163,6 +163,10 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .iform.pform input[data-f="lo"], .iform.pform input[data-f="hi"] { width: 100%; text-align: right; }
 .isec details > .mini-btn { margin-top: 8px; }
 
+.eslot dt[data-attr] { cursor: grab; position: relative; }
+.eslot dt[data-attr]:hover::before { content: '⋮⋮'; position: absolute; left: -11px; letter-spacing: -2px; color: var(--soft); }
+.eslot dt.over { box-shadow: 0 -2px 0 var(--weekly); }
+
 /* blacklist */
 .black { max-width: 640px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #nick { width: 100%; padding: 14px 18px; border-radius: 14px; border: 3px solid var(--raise); background: var(--slab); font: 400 24px 'Lilita', sans-serif; outline: 0; }

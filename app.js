@@ -148,10 +148,25 @@
     return { max, have, list: list.sort((a, b) => a.off - b.off) };
   }
   const rolls = (sl, fxo) => (sl.rec || []).filter(r => !(fxo && fxo.list.some(f => f.k === r.k)));   // o que é fixo não se digita
+  // ordem escolhida pela pessoa (D.attrOrder[tipo] = nomes); o que não estiver lá fica no fim, na ordem original
+  function inOrder(sl, list) {
+    const o = (D.attrOrder || {})[secKey(sl)]; if (!o) return list;
+    const at = r => { const i = o.indexOf(r.k); return i < 0 ? o.length : i; };
+    return [...list].sort((a, b) => (a.off || false) - (b.off || false) || at(a) - at(b));
+  }
+  function moveAttr(sid, from, to) {   // põe o atributo "from" no lugar de "to"
+    const sl = slotList().find(x => x.id === sid); if (!sl || from === to) return;
+    const shown = [...document.querySelectorAll(`.eslot[data-s="${sid}"] [data-attr]`)].map(e => e.dataset.attr);
+    const i = shown.indexOf(from), j = shown.indexOf(to); if (i < 0 || j < 0) return;
+    shown.splice(j, 0, ...shown.splice(i, 1));
+    D.attrOrder = D.attrOrder || {}; const key = secKey(sl);
+    D.attrOrder[key] = [...shown, ...(D.attrOrder[key] || []).filter(k => !shown.includes(k))];
+    save(); render();
+  }
   function itemRows(id, sl) {   // atributos de um item: os digitados + os fixos
     const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), rows = [];
     if (!(fxo && fxo.only)) for (const r of rolls(sl, fxo)) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p, range: r });
-    return rows.concat(fxo ? fixedState(sl, fxo, g).list : []);
+    return inOrder(sl, rows.concat(fxo ? fixedState(sl, fxo, g).list : []));
   }
   const unfolded = new Set();   // itens abertos; começa tudo recolhido (vale para todos os personagens, só em memória)
   const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -167,9 +182,10 @@
     const refine = !(fxo && fxo.only) && (sl.grp === 'arma' || sl.grp === 'armadura');
     const head = `<h4>${foldBtn(sl, g)}<span><select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${itemNames(sl).map(o => `<option value="${esc(o)}" ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
       ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
-    const inputs = fxo && fxo.only ? '' : rolls(sl, fxo).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
+    const grip = k => `draggable="true" data-attr="${esc(k)}" title="Arraste para mudar a ordem (ou Alt + ↑ ↓ no campo)"`;
+    const inputs = fxo && fxo.only ? '' : inOrder(sl, rolls(sl, fxo)).filter(r => !hid[r.k]).map(r => `<dt ${grip(r.k)}>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
     const st = fxo && fixedState(sl, fxo, g);
-    const fixed = st ? st.list.map(f => { const dim = f.off ? ' class="off"' : '', full = f.off && st.have >= st.max; return `<dt${dim}><label class="have"${full ? ` title="Máximo de ${st.max}: desmarque outro para trocar"` : ''}><input type="checkbox" data-have="${esc(f.k)}" ${f.off ? '' : 'checked'} ${full ? 'disabled' : ''}>${esc(f.k)}</label></dt><dd${dim} title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`; }).join('') : '';
+    const fixed = st ? inOrder(sl, st.list).map(f => { const dim = f.off ? ' class="off"' : '', full = f.off && st.have >= st.max; return `<dt${dim} ${grip(f.k)}><label class="have"${full ? ` title="Máximo de ${st.max}: desmarque outro para trocar"` : ''}><input type="checkbox" data-have="${esc(f.k)}" ${f.off ? '' : 'checked'} ${full ? 'disabled' : ''}>${esc(f.k)}</label></dt><dd${dim} title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`; }).join('') : '';
     return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc"${unfolded.has(sl.id) ? '' : ' hidden'}>${inputs}${fixed}</dl></div>`;
   }
   // ---------- aba Itens: o cadastro, por padrão de atributos ----------
@@ -475,7 +491,7 @@
   }
   let typed = '', typedT = 0;
   function onKey(e) {
-    if (locked() || e.altKey || e.metaKey) return;
+    if (locked() || e.metaKey || (e.altKey && !e.target.closest?.('.eslot'))) return;
     if (form && !e.target.closest?.('.iform')) { if (e.key === 'Escape') closeForm(); return; }   // cadastro aberto: sem atalhos
     const field = e.target.closest && e.target.closest('input, select, textarea');
     if (field) {
@@ -484,6 +500,12 @@
         return;
       }
       if (field.closest('.eslot')) {
+        const name = field.dataset.gv ?? field.dataset.have;
+        if (e.altKey && name != null && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+          e.preventDefault(); const sid = field.closest('.eslot').dataset.s, all = [...field.closest('dl').querySelectorAll('[data-attr]')].map(x => x.dataset.attr);
+          const to = all[all.indexOf(name) + (e.key === 'ArrowUp' ? -1 : 1)]; if (to) moveAttr(sid, name, to);
+          return;
+        }
         if (e.key === 'Escape') { field.blur(); editing = false; render(); }
         else if (e.key === 'Enter') {
           e.preventDefault(); const all = [...document.querySelectorAll('.eslot input, .eslot select')].filter(x => x.offsetParent);
@@ -528,6 +550,12 @@
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', e => { if (e.target.closest('.eslot')) setChange(e.target); });
+  let dragged = null;   // { sid, k }
+  const dropOn = e => { const t = e.target.closest?.('.eslot [data-attr]'); return dragged && t && t.closest('.eslot').dataset.s === dragged.sid ? t : null; };
+  document.addEventListener('dragstart', e => { const t = e.target.closest?.('.eslot [data-attr]'); if (!t) return; dragged = { sid: t.closest('.eslot').dataset.s, k: t.dataset.attr }; e.dataTransfer.setData('text/plain', dragged.k); e.dataTransfer.effectAllowed = 'move'; });
+  document.addEventListener('dragover', e => { const t = dropOn(e); if (!t) return; e.preventDefault(); for (const o of document.querySelectorAll('.over')) o.classList.remove('over'); t.classList.add('over'); });
+  document.addEventListener('drop', e => { const t = dropOn(e); if (!t) return; e.preventDefault(); const d = dragged; dragged = null; moveAttr(d.sid, d.k, t.dataset.attr); });
+  document.addEventListener('dragend', () => { dragged = null; for (const o of document.querySelectorAll('.over')) o.classList.remove('over'); });
   document.addEventListener('focusin', e => { const t = e.target; if (t.matches('.eslot input:not([type="checkbox"])') && !t.closest('.iform')) { t.value = t.value.replace('%', ''); t.select(); } });
   document.addEventListener('focusout', e => { const t = e.target; if (t.matches('.eslot input[inputmode="decimal"]') && t.value && !t.value.includes('%')) t.value += '%'; });
   document.addEventListener('input', e => { if (e.target.closest('.iform')) formInput(e.target); else if (e.target.matches('.eslot input:not([type="checkbox"])')) sanitize(e.target); });

@@ -21,6 +21,7 @@ Descrição e arquivos: `README.md`. Publicado pelo GitHub Pages a partir da `ma
 - Set: `chars[id].gear[espaço] = { n, l, v, off }` (item, refino, atributos rolados, fixos não adquiridos).
 - Cadastro: `catalog[espaço][item] = { only, list: [{k, v, p}], max }`. Armas, armaduras e acessórios repetem o item em todos os espaços do grupo.
 - Padrão que rola editado na aba Itens: `rec[tipo] = [{k, lo, hi, p}]` (tipo: arma, armadura, acessorio, ring, necklace, anklet, earring).
+- Ordem dos atributos escolhida na edição do set: `attrOrder[tipo] = [nomes]`.
 - Vazio rotativo: avança uma opção a cada reset semanal (`rotAt`).
 
 ## Segurança
