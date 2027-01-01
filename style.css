@@ -106,6 +106,9 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 
 .pct.full { color: var(--done); }
 .eslot h4 { flex-wrap: wrap; }
+.eslot h4 .fold { flex: 0 0 100%; }
+.eslot h4 > span { width: 100%; }
+.eslot h4 > span select { flex: 1; min-width: 0; max-width: none; }
 .mini-btn { font: 800 11.5px 'Nunito', sans-serif; color: var(--soft); background: var(--raise); border-radius: 7px; padding: 5px 8px; }
 .mini-btn.strong { background: var(--ink); color: var(--ground); }
 .mini-btn.danger { color: var(--bad); margin-left: auto; }
