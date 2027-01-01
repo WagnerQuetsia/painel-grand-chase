@@ -161,25 +161,56 @@
   const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${!closed.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${badge(sl, g)}</em></button>`;
   const foldAll = ids => `<button class="foldall" data-foldall="${ids.join(' ')}">${ids.every(i => closed.has(i)) ? 'Expandir todos' : 'Recolher todos'}</button>`;
   function editSlotHTML(id, sl) {
-    const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), hid = hidden(id), open = form && form.sid === sl.id;
+    const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), hid = hidden(id);
     const refine = !(fxo && fxo.only) && (sl.grp === 'arma' || sl.grp === 'armadura');
-    const head = `<h4>${foldBtn(sl, g)}<span><select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${itemNames(sl).map(o => `<option value="${esc(o)}" ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="+">+ Novo item…</option></select>
-      ${g.n ? `<button class="mini-btn" data-itemedit="${esc(sl.id)}" title="Editar o cadastro de ${esc(g.n)}">Editar item</button>` : ''}
+    const head = `<h4>${foldBtn(sl, g)}<span><select data-gs aria-label="${esc(sl.name)}: item"><option value="">Sem item</option>${itemNames(sl).map(o => `<option value="${esc(o)}" ${o === g.n ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
       ${refine ? `<label title="Refino (0 a 18)">+<input data-gl inputmode="numeric" maxlength="2" value="${g.l || ''}" placeholder="0" aria-label="${esc(sl.name)}: refino"></label>` : ''}</span></h4>`;
     const inputs = fxo && fxo.only ? '' : rolls(sl, fxo).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
     const st = fxo && fixedState(sl, fxo, g);
     const fixed = st ? st.list.map(f => { const dim = f.off ? ' class="off"' : '', full = f.off && st.have >= st.max; return `<dt${dim}><label class="have"${full ? ` title="Máximo de ${st.max}: desmarque outro para trocar"` : ''}><input type="checkbox" data-have="${esc(f.k)}" ${f.off ? '' : 'checked'} ${full ? 'disabled' : ''}>${esc(f.k)}</label></dt><dd${dim} title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`; }).join('') : '';
-    return `<div class="eslot" data-s="${esc(sl.id)}">${head}${open ? formHTML(sl) : ''}<dl class="pc"${closed.has(sl.id) || open ? ' hidden' : ''}>${inputs}${fixed}</dl></div>`;
+    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc"${closed.has(sl.id) ? ' hidden' : ''}>${inputs}${fixed}</dl></div>`;
   }
-  // formulário de cadastro, dentro do próprio espaço
-  let form = null;   // { sid, old, name, fixed, rolls, rows: [{ k, v, p }] }
-  function openForm(sid, name) {
-    const sl = slotList().find(x => x.id === sid), fxo = name ? fixOf(sl, name) : null;
-    form = { sid, who: cur, old: name || null, name: name || '', fixed: name ? !!fxo : true, rolls: !!fxo && !fxo.only, max: String(fxo?.max || (fxo && sid === 'ring' && fxo.list.length > 4 ? 4 : '')), rows: fxo ? fxo.list.map(f => ({ k: f.k, v: maskVal(f.v, f.p).replace('%', ''), p: !!f.p })) : [{ k: '', v: '', p: false }] };
-    closed.delete(sid); render(); $('.iform')?.scrollIntoView({ block: 'nearest' }); $('.iform [data-f="name"]')?.focus();
+  // ---------- aba Itens: o cadastro, por padrão de atributos ----------
+  // armas, armaduras e acessórios têm o mesmo padrão em todos os espaços; as joias são separadas (brinco e piercing juntos)
+  function sections() {
+    const title = { arma: 'Arma', armadura: 'Armaduras', acessorio: 'Acessórios', titulo: 'Título' }, out = new Map();
+    for (const sl of slotList()) {
+      const key = title[sl.grp] ? sl.grp : sl.id === 'piercing' ? 'earring' : sl.id;
+      if (!out.has(key)) out.set(key, { key, name: title[sl.grp] || (key === 'earring' ? 'Brinco e Piercing' : sl.name), slots: [] });
+      out.get(key).slots.push(sl);
+    }
+    return [...out.values()];
   }
-  function formHTML(sl) {
-    const builtin = form.old && (sl.opts || []).includes(form.old);
+  const section = key => sections().find(x => x.key === key);
+  const secNames = sec => [...new Set(sec.slots.flatMap(itemNames))];
+  const ownerOf = (sec, name) => sec.slots.find(sl => Object.hasOwn(catalog(sl.id), name)) || sec.slots.find(sl => (sl.opts || []).includes(name)) || sec.slots[0];
+  function itemHTML(sec, name) {
+    const fxo = fixOf(ownerOf(sec, name), name), editingThis = form && form.key === sec.key && form.old === name;
+    if (editingThis) return `<li>${formHTML(sec)}</li>`;
+    return `<li><div class="ihead"><b>${esc(name)}</b><small>${!fxo ? 'Roletável' : fxo.only ? 'Fixo' : 'Fixo e roletável'}</small><button class="mini-btn" data-itemedit="${esc(sec.key)}" data-name="${esc(name)}">Editar</button></div>
+      ${fxo ? `<dl>${fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd>${fmt(f.v, f.p)}</dd>`).join('')}</dl>${fxo.max && fxo.max < fxo.list.length ? `<p class="hint">Máximo de ${fxo.max} por personagem</p>` : ''}` : ''}</li>`;
+  }
+  function itemsHTML() {
+    return `<div class="catalog"><div class="cols">${sections().map(sec => {
+      const rec = sec.slots[0].rec || [], adding = form && form.key === sec.key && !form.old;
+      return `<section class="isec" data-sec="${esc(sec.key)}"><h3>${esc(sec.name)}</h3>
+        ${sec.slots.length > 1 ? `<p class="hint">${sec.slots.map(x => esc(x.name)).join(', ')}</p>` : ''}
+        ${rec.length ? `<details><summary>Padrão de atributos que rolam</summary><dl>${rec.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}</dd>`).join('')}</dl></details>` : ''}
+        <ul>${secNames(sec).map(n => itemHTML(sec, n)).join('')}</ul>
+        ${adding ? formHTML(sec) : `<button class="mini-btn" data-itemnew="${esc(sec.key)}">+ Novo item</button>`}</section>`;
+    }).join('')}</div></div>`;
+  }
+
+  // formulário de cadastro
+  let form = null;   // { key (seção), old, name, fixed, rolls, max, rows: [{ k, v, p }] }
+  function openForm(key, name) {
+    const sec = section(key), sl = name ? ownerOf(sec, name) : sec.slots[0], fxo = name ? fixOf(sl, name) : null;
+    form = { key, old: name || null, name: name || '', fixed: name ? !!fxo : true, rolls: !!fxo && !fxo.only, max: String(fxo?.max || (fxo && sl.id === 'ring' && fxo.list.length > 4 ? 4 : '')), rows: fxo ? fxo.list.map(f => ({ k: f.k, v: maskVal(f.v, f.p).replace('%', ''), p: !!f.p })) : [{ k: '', v: '', p: false }] };
+    render(); $('.iform')?.scrollIntoView({ block: 'nearest' }); $('.iform [data-f="name"]')?.focus();
+  }
+  const isBuiltin = (sec, name) => !!name && sec.slots.some(sl => (sl.opts || []).includes(name));
+  function formHTML(sec) {
+    const builtin = isBuiltin(sec, form.old);
     return `<div class="iform"><label>Nome<input data-f="name" maxlength="32" value="${esc(form.name)}" ${builtin ? 'readonly' : ''} placeholder="Nome do item"></label>
       <div class="kind" role="radiogroup" aria-label="Tipo do item"><label><input type="radio" name="kind" data-f="fixed" value="1" ${form.fixed ? 'checked' : ''}> Atributos fixos</label><label><input type="radio" name="kind" data-f="fixed" value="" ${form.fixed ? '' : 'checked'}> Roletáveis</label></div>
       ${form.fixed ? `<datalist id="attrnames">${ATTR_NAMES.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
@@ -189,26 +220,31 @@
         <label class="chk"><input type="checkbox" data-f="rolls" ${form.rolls ? 'checked' : ''}> Também tem atributos que rolam</label>` : '<p class="hint">Você digita os valores em cada personagem; o % usa a faixa deste espaço.</p>'}
       <div class="fbtns"><button class="mini-btn strong" data-formsave>Salvar item</button><button class="mini-btn" data-formcancel>Cancelar</button>${form.old && !builtin ? '<button class="mini-btn danger" data-formdel>Excluir</button>' : ''}</div></div>`;
   }
-  const closeForm = () => { const sid = form?.sid; form = null; render(); $(`.eslot[data-s="${sid}"] [data-gs]`)?.focus(); };
+  const closeForm = () => {
+    const { key, old } = form; form = null; render();
+    (old ? [...document.querySelectorAll(`.isec[data-sec="${key}"] [data-itemedit]`)].find(b => b.dataset.name === old) : $(`[data-itemnew="${key}"]`))?.focus();
+  };
   const everyGear = (sid, fn) => { for (const c of Object.values(D.chars || {})) if (c.gear && c.gear[sid]) fn(c.gear[sid], c.gear); };
   function saveForm() {
-    const sl = slotList().find(x => x.id === form.sid), name = form.name.trim().slice(0, 32);
-    if (!name || name === '+') return toast('Dê um nome ao item.');
-    if (name !== form.old && itemNames(sl).includes(name)) return toast('Já existe um item com esse nome neste espaço.');
+    const sec = section(form.key), name = form.name.trim().slice(0, 32);
+    if (!name) return toast('Dê um nome ao item.');
+    if (name !== form.old && secNames(sec).includes(name)) return toast('Já existe um item com esse nome aqui.');
     const list = !form.fixed ? [] : form.rows.map(r => ({ k: r.k.trim().slice(0, 32), v: Math.round((+String(r.v).replace('%', '').replace(',', '.') || 0) * 100) / 100, p: r.p })).filter(r => r.k && r.v > 0);
     if (form.fixed && !list.length) return toast('Informe ao menos um atributo com valor.');
-    D.catalog = D.catalog || {}; const items = D.catalog[sl.id] = D.catalog[sl.id] || {};
-    if (form.old && form.old !== name) { delete items[form.old]; everyGear(sl.id, g => { if (g.n === form.old) g.n = name; }); }
-    items[name] = { only: form.fixed && !form.rolls, list, ...(+form.max > 0 && +form.max < list.length ? { max: +form.max } : {}) };
-    if (!form.old && cur) {   // item novo já entra no personagem que está aberto
-      D.chars = D.chars || {}; const c = D.chars[cur] = D.chars[cur] || {}; c.gear = c.gear || {};
-      c.gear[sl.id] = { l: 0, v: {}, ...c.gear[sl.id], n: name };
+    D.catalog = D.catalog || {};
+    for (const sl of sec.slots) {
+      const items = D.catalog[sl.id] = D.catalog[sl.id] || {};
+      if (form.old && form.old !== name) { delete items[form.old]; everyGear(sl.id, g => { if (g.n === form.old) g.n = name; }); }
+      items[name] = { only: form.fixed && !form.rolls, list, ...(+form.max > 0 && +form.max < list.length ? { max: +form.max } : {}) };
     }
     save(); toast(`${name} salvo`); closeForm();
   }
   function deleteItem() {
-    const sid = form.sid, name = form.old, before = JSON.stringify([D.catalog, D.chars]);
-    delete D.catalog[sid][name]; everyGear(sid, (g, all) => { if (g.n !== name) return; g.n = ''; if (!g.l && !Object.keys(g.v || {}).length) delete all[sid]; });
+    const sec = section(form.key), name = form.old, before = JSON.stringify([D.catalog, D.chars]);
+    for (const sl of sec.slots) {
+      delete D.catalog?.[sl.id]?.[name];
+      everyGear(sl.id, (g, all) => { if (g.n !== name) return; g.n = ''; delete g.off; if (!g.l && !Object.keys(g.v || {}).length) delete all[sl.id]; });
+    }
     undo.push(() => { [D.catalog, D.chars] = JSON.parse(before); save(); render(); toast('Desfeito'); });
     save(); closeForm(); toast(`${name} excluído`, true);
   }
@@ -225,7 +261,7 @@
   function setHTML(id) {
     const slots = slotList();
     const toggle = `<button class="editbtn" data-edit aria-pressed="${editing}">${editing ? 'Concluir edição' : 'Editar set'}</button>`;
-    if (editing) return `<div class="set editing">${toggle}<h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
+    if (editing) return `<div class="set editing">${toggle}<button class="mini-btn tolist" data-view="items">Cadastrar ou editar itens</button><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
     const items = [], ids = [], none = [], hid = hidden(id);
     for (const sl of slots) {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
@@ -235,8 +271,7 @@
   }
   // grava o campo alterado; valores fora da faixa do jogo vão para o limite
   function setChange(t) {
-    const box = t.closest('.eslot'); if (!box || !cur || t.closest('.iform')) return;
-    if (t.dataset.gs != null && t.value === '+') return openForm(box.dataset.s);
+    const box = t.closest('.eslot'); if (!box || !cur) return;
     const sl = slotList().find(x => x.id === box.dataset.s);
     D.chars = D.chars || {}; const c = D.chars[cur] = D.chars[cur] || {}; c.gear = c.gear || {};
     const g = c.gear[sl.id] = c.gear[sl.id] || { n: '', l: 0, v: {} }; g.v = g.v || {};
@@ -314,13 +349,16 @@
     const r = roster(), ms = missions();
     if (!r.includes(cur)) cur = r.find(id => pending(id, ms)) || r[0] || null;
     const keep = view === 'list' && document.activeElement?.id === 'nick';
-    if (!editing || (form && form.who !== cur)) form = null;
-    const a = document.activeElement, row = a?.closest('.frow'), at = a?.closest('.eslot') && a.matches('input') ? `.eslot[data-s="${a.closest('.eslot').dataset.s}"] ${row ? `.frow[data-i="${row.dataset.i}"] ` : ''}${['f', 'gv', 'gl', 'have'].filter(k => k in a.dataset).map(k => `[data-${k}="${a.dataset[k]}"]`).join('')}${a.type === 'radio' ? `[value="${a.value}"]` : ''}` : '';
+    if (view !== 'items') form = null;
+    const a = document.activeElement, row = a?.closest('.frow'), at = !a?.matches('input') ? '' : a.closest('.iform') ? `.iform ${row ? `.frow[data-i="${row.dataset.i}"] ` : ''}[data-f="${a.dataset.f}"]${a.type === 'radio' ? `[value="${a.value}"]` : ''}`
+      : a.closest('.eslot') ? `.eslot[data-s="${a.closest('.eslot').dataset.s}"] ${['gv', 'gl', 'have'].filter(k => k in a.dataset).map(k => `[data-${k}="${a.dataset[k]}"]`).join('')}` : '';
+    const scrolled = $('.catalog')?.scrollTop || 0;
     const panel = $('.focus'), top = panel && panel.dataset.c === cur ? panel.scrollTop : 0;
     document.body.classList.toggle('phone', phone.matches);
     document.body.classList.toggle('compact', compact());
     $('#mode').textContent = compact() ? 'Painel completo' : 'Tela compacta';
-    $('#view').innerHTML = compact() ? `<section class="focus mini" data-c="${cur}">${focusHTML(true)}</section>` : view === 'list' ? listHTML() : playHTML();
+    $('#view').innerHTML = compact() ? `<section class="focus mini" data-c="${cur}">${focusHTML(true)}</section>` : view === 'list' ? listHTML() : view === 'items' ? itemsHTML() : playHTML();
+    if (scrolled && $('.catalog')) $('.catalog').scrollTop = scrolled;
     if (top) $('.focus').scrollTop = top;
     if (at) $(at)?.focus();
     if (keep) { const i = $('#nick'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
@@ -374,7 +412,8 @@
     else if (d.step) move(+d.step);
     else if (d.tab) { tab = d.tab; editing = false; render(); }
     else if (d.edit != null) { editing = !editing; render(); }
-    else if (d.itemedit) openForm(d.itemedit, gearOf(cur, d.itemedit).n);
+    else if (d.itemedit) openForm(d.itemedit, d.name);
+    else if (d.itemnew) openForm(d.itemnew);
     else if ('rowadd' in d) { form.rows.push({ k: '', v: '', p: false }); render(); [...document.querySelectorAll('.frow [data-f="k"]')].pop()?.focus(); }
     else if (d.rowdel != null) { form.rows.splice(+d.rowdel, 1); render(); }
     else if ('formsave' in d) saveForm();
