@@ -110,7 +110,7 @@
   const left = ms => { const h = Math.floor(ms / 36e5); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h` : `${Math.max(1, Math.floor(ms / 6e4))}min`; };
 
   const when = sc => new Date(nextReset(sc)).toLocaleString('pt-BR', { weekday: 'short', ...(sc === 'weekly' ? { day: '2-digit', month: '2-digit' } : {}), hour: '2-digit', minute: '2-digit' }).replace(/\./g, '').replace(/,/g, '');
-  const resetText = sc => `zera em ${left(nextReset(sc) - Date.now())} · ${when(sc)}`;
+  const resetText = sc => `reseta em ${left(nextReset(sc) - Date.now())} · ${when(sc)}`;
 
   // ---------- set: itens e edição ----------
   const slotList = () => window.GCSET.DEFSLOTS().map(s => ({ ...s, ...(D.slots || []).find(x => x.id === s.id) }));
@@ -261,7 +261,7 @@
   function setHTML(id) {
     const slots = slotList();
     const toggle = `<button class="editbtn" data-edit aria-pressed="${editing}">${editing ? 'Concluir edição' : 'Editar set'}</button>`;
-    if (editing) return `<div class="set editing">${toggle}<button class="mini-btn tolist" data-view="items">Cadastrar ou editar itens</button><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3>${slots.map(sl => editSlotHTML(id, sl)).join('')}</div>`;
+    if (editing) return `<div class="set editing">${toggle}<button class="mini-btn tolist" data-view="items">Cadastrar ou editar itens</button><h3 class="ih">Itens ${foldAll(slots.map(x => x.id))}</h3><div class="ecols">${slots.map(sl => editSlotHTML(id, sl)).join('')}</div></div>`;
     const items = [], ids = [], none = [], hid = hidden(id);
     for (const sl of slots) {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
@@ -314,14 +314,14 @@
     const head = `<div class="who" style="--c:${color(id)}">${mini ? '<button class="step" data-step="-1" aria-label="Personagem anterior">&lt;</button>' : ''}${face(id)}<div class="info"><h2>${esc(NAME[id])}</h2><p>${mini ? '' : esc(cls(id))}${n ? '' : `${mini ? '' : '<br>'}<b class="ok">tudo feito</b>`}</p></div>${mini ? '<button class="step" data-step="1" aria-label="Próximo personagem">&gt;</button>' : ''}</div>`;
     const tabs = mini ? '' : `<div class="tabs" role="group" aria-label="O que mostrar"><button data-tab="missions" aria-pressed="${tab === 'missions'}">Missões</button><button data-tab="set" aria-pressed="${tab === 'set'}">Set <kbd>.</kbd></button></div>`;
     if (!mini && tab === 'set') return head + tabs + setHTML(id);
-    return head + tabs + `${['weekly', 'daily'].map(sc => ms.some(m => m.sc === sc) ? `<h3>${SCN[sc]}<small>${mini ? resetText(sc) : `zera em ${left(nextReset(sc) - Date.now())}`}</small></h3><div class="keys">${keys(sc)}</div>` : '').join('')}
+    return head + tabs + `${['weekly', 'daily'].map(sc => ms.some(m => m.sc === sc) ? `<h3>${SCN[sc]}<small>${mini ? resetText(sc) : `reseta em ${left(nextReset(sc) - Date.now())}`}</small></h3><div class="keys">${keys(sc)}</div>` : '').join('')}
       <div class="acts">${n ? '<button data-finish><kbd>0</kbd> Marcar tudo</button>' : ''}<button data-next><kbd>Enter</kbd> Próximo pendente</button>${undo.length ? '<button data-undo><kbd>⌫</kbd> Desfazer</button>' : ''}</div>`;
   }
   function playHTML() {
     const ms = missions(), r = roster();
-    return `<div class="play"><div class="roster" role="listbox" aria-label="Personagens">${r.map(id => {
+    return `<div class="play${editing && tab === 'set' ? ' wide' : ''}"><div class="roster" role="listbox" aria-label="Personagens">${r.map(id => {
       const n = pending(id, ms);
-      return `<button class="tile${id === cur ? ' cur' : ''}${n ? '' : ' full'}" role="option" aria-selected="${id === cur}" data-c="${id}" style="--c:${color(id)}">
+      return `<button class="tile${id === cur ? ' cur' : ''}${n ? '' : ' full'}" role="option" aria-selected="${id === cur}" data-c="${id}" title="${esc(NAME[id])}" style="--c:${color(id)}">
         <span class="pic">${face(id)}</span><span class="nm">${esc(NAME[id])}</span>${notches(id, ms)}</button>`;
     }).join('')}</div><section class="focus" data-c="${cur}">${focusHTML()}</section></div>`;
   }

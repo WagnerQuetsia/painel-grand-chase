@@ -214,3 +214,26 @@ body.compact main { padding: 8px; }
 .compact .step { width: 52px; height: 60px; }
 .compact .acts button { min-height: 46px; flex: 1; justify-content: center; }
 .compact kbd { display: none; }
+
+/* edição do set em tela larga: os personagens viram uma faixa de retratos e os itens ficam lado a lado */
+@media (min-width: 861px) {
+  .play.wide { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; }
+  .play.wide .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .play.wide .tile { padding: 1px; border-width: 2px; border-radius: 10px; }
+  .play.wide .tile .pic { width: min(44px, 100cqh, 100cqw); }
+  .play.wide .tile .nm, .play.wide .notches { display: none; }
+  main:has(.play.wide) { max-width: 1600px; }
+  .play.wide .focus { flex-flow: row wrap; align-content: flex-start; align-items: center; gap: 10px 20px; }
+  .play.wide .focus > * { flex: none; }
+  .play.wide .focus > .who { min-width: 220px; }
+  .play.wide .focus > .set { width: 100%; }
+  .play.wide .who img, .play.wide .who .ph { width: 52px; height: 52px; border-radius: 12px; }
+  .play.wide .who h2 { font-size: 26px; }
+  .play.wide .tabs { width: 300px; }
+  .play.wide .set { display: grid; grid-template-columns: 220px 260px minmax(0, 1fr); gap: 0 8px; align-items: center; }
+  .play.wide .editbtn, .play.wide .tolist { margin: 0; padding: 8px; }
+  .play.wide .set h3.ih { justify-content: flex-end; gap: 12px; margin: 0; }
+  .play.wide .ecols { grid-column: 1 / -1; columns: 270px; column-gap: 20px; margin-top: 10px; }
+  .play.wide .eslot { break-inside: avoid; border-top: 1px solid var(--raise); padding-bottom: 8px; }
+  .play.wide .eslot h4 { border-top: 0; }
+}
