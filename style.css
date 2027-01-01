@@ -87,6 +87,7 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .eslot select, .eslot input { border: 1px solid var(--raise); border-radius: 7px; background: var(--ground); padding: 3px 7px; font-size: 13px; font-weight: 800; }
 .eslot select { max-width: 150px; }
 .eslot label { color: var(--soft); }
+.eslot h4 > span label { display: flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; }
 .eslot label input { width: 40px; }
 .eslot dd input { text-align: right; }
 .eslot dl { align-items: center; gap: 3px 10px; }
@@ -105,10 +106,14 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .fold[aria-expanded="true"] .chev { rotate: 90deg; }
 
 .pct.full { color: var(--soft); }
-.eslot h4 { flex-wrap: wrap; }
-.eslot h4 .fold { flex: 0 0 100%; }
-.eslot h4 > span { width: 100%; }
-.eslot h4 > span select { flex: 1; min-width: 0; max-width: none; }
+/* uma linha só: nome (largura fixa, para os seletores alinharem), seletor e refino */
+.eslot h4 .fold { flex: 0 0 136px; white-space: nowrap; }
+.eslot h4 > span { flex: 1; min-width: 0; justify-content: flex-start; }
+/* seletor discreto, como o resto do painel: sem caixa até passar o mouse ou focar */
+.eslot h4 > span select { appearance: none; flex: 0 1 auto; field-sizing: content; min-width: 0; max-width: 180px; border-color: transparent; font: 700 12.5px 'Nunito', sans-serif; color: var(--ink); cursor: pointer; text-overflow: ellipsis; padding: 3px 20px 3px 8px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4a7ad' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 6px center / 11px; }
+.eslot h4 > span select:hover, .eslot h4 > span select:focus-visible { background-color: var(--ground); border-color: var(--raise); }
+.eslot select option { background: var(--slab); color: var(--ink); }
 .mini-btn { font: 800 11.5px 'Nunito', sans-serif; color: var(--soft); background: var(--raise); border-radius: 7px; padding: 5px 8px; }
 .mini-btn.strong { background: var(--ink); color: var(--ground); }
 .mini-btn.danger { color: var(--bad); margin-left: auto; }
@@ -245,7 +250,7 @@ body.compact main { padding: 8px; }
   .play.wide .set { display: grid; grid-template-columns: 220px 260px minmax(0, 1fr); gap: 0 8px; align-items: center; }
   .play.wide .editbtn, .play.wide .tolist { margin: 0; padding: 8px; }
   .play.wide .set h3.ih { justify-content: flex-end; gap: 12px; margin: 0; }
-  .play.wide .ecols { grid-column: 1 / -1; columns: 270px; column-gap: 20px; margin-top: 10px; }
+  .play.wide .ecols { grid-column: 1 / -1; columns: 290px; column-gap: 20px; margin-top: 10px; }
   .play.wide .eslot { break-inside: avoid; border-top: 1px solid var(--raise); padding-bottom: 8px; }
   .play.wide .eslot h4 { border-top: 0; }
 }

@@ -153,15 +153,15 @@
     if (!(fxo && fxo.only)) for (const r of rolls(sl, fxo)) if ((g.v || {})[r.k]) rows.push({ k: r.k, v: +g.v[r.k], p: r.p, range: r });
     return rows.concat(fxo ? fixedState(sl, fxo, g).list : []);
   }
-  const closed = new Set();   // itens recolhidos (valem para todos os personagens, só em memória)
+  const unfolded = new Set();   // itens abertos; começa tudo recolhido (vale para todos os personagens, só em memória)
   const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   const badge = (sl, g) => {
     const fxo = fixOf(sl, g.n); if (!fxo?.only) return pctHTML(slotAvg(sl, g));
     const { have, max } = fixedState(sl, fxo, g);
     return have === max ? '<i class="pct full">Fixo</i>' : `<i class="pct">${have} de ${max}</i>`;
   };
-  const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${!closed.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${badge(sl, g)}</em></button>`;
-  const foldAll = ids => `<button class="foldall" data-foldall="${ids.join(' ')}">${ids.every(i => closed.has(i)) ? 'Expandir todos' : 'Recolher todos'}</button>`;
+  const foldBtn = (sl, g) => `<button class="fold" data-fold="${esc(sl.id)}" aria-expanded="${unfolded.has(sl.id)}">${CHEV}<b>${esc(sl.name)}</b><em class="avg">${badge(sl, g)}</em></button>`;
+  const foldAll = ids => `<button class="foldall" data-foldall="${ids.join(' ')}">${ids.every(i => unfolded.has(i)) ? 'Recolher todos' : 'Expandir todos'}</button>`;
   function editSlotHTML(id, sl) {
     const g = gearOf(id, sl.id), fxo = fixOf(sl, g.n), hid = hidden(id);
     const refine = !(fxo && fxo.only) && (sl.grp === 'arma' || sl.grp === 'armadura');
@@ -170,7 +170,7 @@
     const inputs = fxo && fxo.only ? '' : rolls(sl, fxo).filter(r => !hid[r.k]).map(r => `<dt>${esc(r.k)}</dt><dd><input data-gv="${esc(r.k)}" inputmode="${r.p ? 'decimal' : 'numeric'}" autocomplete="off" value="${maskVal((g.v || {})[r.k], r.p)}" placeholder="–" title="De ${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}" aria-label="${esc(sl.name + ': ' + r.k)}"></dd>${pctHTML(fracOf((g.v || {})[r.k], r))}`).join('');
     const st = fxo && fixedState(sl, fxo, g);
     const fixed = st ? st.list.map(f => { const dim = f.off ? ' class="off"' : '', full = f.off && st.have >= st.max; return `<dt${dim}><label class="have"${full ? ` title="Máximo de ${st.max}: desmarque outro para trocar"` : ''}><input type="checkbox" data-have="${esc(f.k)}" ${f.off ? '' : 'checked'} ${full ? 'disabled' : ''}>${esc(f.k)}</label></dt><dd${dim} title="Fixo do item">${fmt(f.v, f.p)}</dd><i class="pct"></i>`; }).join('') : '';
-    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc"${closed.has(sl.id) ? ' hidden' : ''}>${inputs}${fixed}</dl></div>`;
+    return `<div class="eslot" data-s="${esc(sl.id)}">${head}<dl class="pc"${unfolded.has(sl.id) ? '' : ' hidden'}>${inputs}${fixed}</dl></div>`;
   }
   // ---------- aba Itens: o cadastro, por padrão de atributos ----------
   // armas, armaduras e acessórios têm o mesmo padrão em todos os espaços; as joias são separadas (brinco e piercing juntos)
@@ -303,7 +303,7 @@
     const items = [], ids = [], none = [], hid = hidden(id);
     for (const sl of slots) {
       const g = gearOf(id, sl.id), rows = itemRows(id, sl);
-      if (rows.length || g.n) { ids.push(sl.id); items.push(`<h4>${foldBtn(sl, g)}<small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${closed.has(sl.id) ? '' : attrs(rows.filter(r => !hid[r.k]), true)}`); } else none.push(sl.name);
+      if (rows.length || g.n) { ids.push(sl.id); items.push(`<h4>${foldBtn(sl, g)}<small>${esc(g.n || '')}${g.l ? ' +' + g.l : ''}</small></h4>${!unfolded.has(sl.id) ? '' : attrs(rows.filter(r => !hid[r.k]), true)}`); } else none.push(sl.name);
     }
     return `<div class="set">${toggle}${items.length ? `<h3 class="ih">Itens ${foldAll(ids)}</h3>${items.join('')}<p class="none">${none.length ? 'Vazio: ' + none.map(esc).join(', ') : ''}</p>` : '<p class="nobody">Nenhum item cadastrado para este personagem.</p>'}</div>`;
   }
@@ -461,8 +461,8 @@
     else if ('formsave' in d) saveForm();
     else if ('formcancel' in d) closeForm();
     else if ('formdel' in d) deleteItem();
-    else if (d.fold) { closed.has(d.fold) ? closed.delete(d.fold) : closed.add(d.fold); render(); $(`[data-fold="${d.fold}"]`)?.focus(); }
-    else if (d.foldall != null) { const ids = d.foldall.split(' '), open = ids.every(i => closed.has(i)); for (const i of ids) open ? closed.delete(i) : closed.add(i); render(); $('[data-foldall]')?.focus(); }
+    else if (d.fold) { unfolded.has(d.fold) ? unfolded.delete(d.fold) : unfolded.add(d.fold); render(); $(`[data-fold="${d.fold}"]`)?.focus(); }
+    else if (d.foldall != null) { const ids = d.foldall.split(' '), all = ids.every(i => unfolded.has(i)); for (const i of ids) all ? unfolded.delete(i) : unfolded.add(i); render(); $('[data-foldall]')?.focus(); }
     else if (d.m != null) toggle(+d.m);
     else if ('finish' in d) finish();
     else if ('next' in d) next(1);
