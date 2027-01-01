@@ -1,6 +1,6 @@
 # Painel Grand Chase Classic
 
-Painel de controle para Grand Chase Classic: missões semanais/diárias, personagens (equipamentos do Vazio, atributos, totais) e materiais (fragmentos do Vazio).
+Painel de controle para Grand Chase Classic: missões semanais/diárias, personagens (equipamentos do Vazio, atributos, totais) e blacklist de jogadores.
 
 HTML + CSS + JS puro, sem build. Abra `index.html` ou publique a pasta (GitHub Pages).
 
@@ -22,4 +22,4 @@ Os dados ficam no navegador (`localStorage`, chave `gcpanel.v1`). Em Configuraç
 node scripts/verifica.js
 ```
 
-Confere a sintaxe dos `.js`, se as chaves do CSS estão balanceadas (uma chave aberta engole as regras seguintes), lista classes de CSS sem uso e, se o Playwright estiver instalado, testa o layout de Missões, Personagens e Materiais em 4 tamanhos de tela.
+Confere a sintaxe dos `.js`, se as chaves do CSS estão balanceadas (uma chave aberta engole as regras seguintes), lista classes de CSS sem uso e, se o Playwright estiver instalado, testa o layout de Missões, Personagens e Blacklist em 4 tamanhos de tela.

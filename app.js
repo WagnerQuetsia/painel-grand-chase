@@ -23,8 +23,6 @@
       icon: '<path d="M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>' },
     { id: 'personagens', label: 'Personagens', ready: true,
       icon: '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/>' },
-    { id: 'itens', label: 'Materiais', icon: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3.3 7.5L12 12.5l8.7-5M12 22V12.5"/>',
-      ready: true },
     { id: 'blacklist', label: 'Blacklist', ready: true,
       icon: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>' },
   ];
@@ -56,11 +54,11 @@
       ],
     },
     done: { weekly: { key: 0, map: {} }, daily: { key: 0, map: {} } },
-    itemHide: {},                        // personagens ocultos na lista de Materiais
+    itemHide: {},                        // sem uso desde a retirada da aba Materiais (mantido para não apagar dados salvos; idem items/itemCfg/rewards)
     items: {},                           // fragmentos: { [charId]: { arm: '5,86', acc: '' } }
     itemCfg: { arm: { per: 2, need: 40 }, acc: { per: 2, need: 40 } },
     rewards: { '2F': '2,4', '3F': '2,6' },   // recompensa por clique (prontos,soltos), somada em Unificado e Apocalipse
-    floorBy: { vr: '3F', v4: '3F' },     // andar padrão de cada missão do Vazio (um clique na célula soma este andar)
+    floorBy: { vr: '3F', v4: '3F' },     // sem uso: o registro de andares 2F/3F foi retirado (mantido, com missionRewards/mlog, para não apagar dados salvos)
     missionRewards: { vr: 'arm', v4: 'acc' },   // missão concluída → fragmento (V1-V3 = Unificado, V4 = Apocalipse)
     mlog: [],                            // histórico: [{ ts, id, f, add }], mais recente primeiro
     blacklist: [],                       // jogadores a evitar: [{ id, nick, why, note, n, ts }], mais recente primeiro
@@ -226,7 +224,7 @@
     d.rotSeen = +s.rotSeen || 0;
     if (s.hidden && typeof s.hidden === 'object') for (const k in s.hidden) if (s.hidden[k] && k !== 'awk') d.hidden[k] = true;
     for (const sc of ['weekly', 'daily']) {
-      if (Array.isArray(s.tasks?.[sc])) d.tasks[sc] = s.tasks[sc].filter(t => t && t.id && t.name).map(t => ({ id: String(t.id), name: String(t.name), ...(t.grp ? { grp: String(t.grp) } : {}), ...(t.rot ? { rot: true } : {}), ...(t.active === false ? { active: false } : {}), ...(Array.isArray(t.rotOpts) && t.rotOpts.length ? { rotOpts: t.rotOpts.map(String), rotSel: String(t.rotSel || t.rotOpts[0]) } : {}) }));
+      if (Array.isArray(s.tasks?.[sc])) d.tasks[sc] = s.tasks[sc].filter(t => t && t.id && t.name).map(t => ({ id: String(t.id), name: String(t.name), ...(t.grp ? { grp: String(t.grp) } : {}), ...(t.rot ? { rot: true } : {}), ...(t.active === false ? { active: false } : {}), ...(Array.isArray(t.rotOpts) && t.rotOpts.length ? { rotOpts: t.rotOpts.map(String), rotSel: String(t.rotSel || t.rotOpts[0]), ...(+t.rotAt ? { rotAt: +t.rotAt } : {}) } : {}) }));
       // migração v1→v2: lista semanal ainda com os nomes em inglês de fábrica → nomes em português (mantém w3/w4)
       if (sc === 'weekly' && (+s.v || 1) < 2 && d.tasks.weekly.map(t => t.name).join('|') === "Void Invasion|Void Apocalypse|Abyssal Path|Wizard's Lab")
         d.tasks.weekly = DEFAULTS().tasks.weekly;
@@ -289,6 +287,22 @@
     const st = periodStart(sc);
     return periodStart(sc, new Date(st.getTime() + (sc === 'daily' ? 1.5 : 7.5) * DAY_MS));
   }
+  // coluna rotativa: avança uma opção a cada reset semanal. rotAt = semana em que rotSel vale
+  const VR_REF = '2027-01-01T12:00:00Z';   // semana de referência em que o Vazio rotativo era V3
+  function rotate(key) {
+    let changed = false;
+    for (const sc of ['weekly', 'daily']) for (const t of S.tasks[sc]) {
+      if (!t.rotOpts) continue;
+      if (!t.rotAt) {
+        if (t.id === 'vr' && t.rotOpts.includes('V3')) { t.rotSel = 'V3'; t.rotAt = periodStart('weekly', new Date(VR_REF)).getTime(); }
+        else t.rotAt = key;
+        changed = true;
+      }
+      const weeks = Math.round((key - t.rotAt) / (7 * DAY_MS));   // arredonda: mudar dia/hora do reset não conta como semana
+      if (weeks > 0) { t.rotSel = t.rotOpts[(Math.max(0, t.rotOpts.indexOf(t.rotSel)) + weeks) % t.rotOpts.length]; t.rotAt = key; changed = true; }
+    }
+    return changed;
+  }
   function ensurePeriods() {
     let changed = false;
     if (!S.rotSeen) { S.rotSeen = periodStart('weekly').getTime(); changed = true; }
@@ -296,6 +310,7 @@
       const key = periodStart(sc).getTime();
       if (S.done[sc].key !== key) { S.done[sc] = { key, map: {} }; changed = true; }
     }
+    if (rotate(periodStart('weekly').getTime())) changed = true;
     if (changed) save(true);   // derivado do relógio: igual em todos os aparelhos, não precisa ir para a nuvem
     return changed;
   }
@@ -313,103 +328,8 @@
   const isDone = (sc, tid, cid) => (S.done[sc].map[tid] || []).includes(cid);
   function setDone(sc, tid, cid, v) {
     const a = new Set(S.done[sc].map[tid] || []);
-    const had = a.has(cid);
     v ? a.add(cid) : a.delete(cid);
     S.done[sc].map[tid] = [...a];
-    if (had && !v) refundRuns(sc, tid, cid);   // desmarcar devolve os itens recebidos neste período
-  }
-  // missões do Vazio (V rot. / V4): cada execução entrega fragmentos em Materiais conforme o andar feito (2F ou 3F)
-  const rewardRuns = (sc, tid, cid) => S.mlog.filter(e => e.ref === `${sc}:${tid}:${cid}` && e.per === S.done[sc].key);
-  // "concluído" de verdade: missão comum = marcada; missão com recompensa (V rot., V4) = marcada sem itens ou com 2+ execuções
-  const isComplete = (sc, tid, cid) => isDone(sc, tid, cid) && (!S.missionRewards[tid] || rewardRuns(sc, tid, cid).length !== 1);
-  const rewardLabel = tid => { const c = ITEM_COLS.find(c => c.k === S.missionRewards[tid]); return c ? c.short : ''; };
-  const curFloor = tid => S.floorBy[tid] === '2F' ? '2F' : '3F';
-  function grantRun(sc, tid, cid, f) {
-    const k = S.missionRewards[tid]; if (!k || !BYID[cid] || !S.rewards[f]) return;
-    const [aw, al] = splitFrag(S.rewards[f]), [w, l] = splitFrag((S.items[cid] || {})[k]);
-    (S.items[cid] = S.items[cid] || {})[k] = fragStr(w + aw, l + al);
-    S.mlog.unshift({ ts: Math.max(Date.now(), (S.mlog[0]?.ts || 0) + 1), id: cid, f, k, add: S.rewards[f], ref: `${sc}:${tid}:${cid}`, per: S.done[sc].key }); S.mlog.length = Math.min(S.mlog.length, MLOG_MAX);
-  }
-  function refundRuns(sc, tid, cid) {
-    const runs = rewardRuns(sc, tid, cid); if (!runs.length) return;
-    let n = 0; for (const r of runs) if (undoReward(r.ts)) n++;
-    if (n) toast(`${BYID[cid].name}: ${n > 1 ? n + ' recompensas devolvidas' : 'recompensa devolvida'} (${rewardLabel(tid)})`);
-  }
-  // botões 2F / 3F dentro da própria célula: 2F e 3F registram a missão (ou mais uma repetição); ↶ devolve a última
-  function rwAction(sc, tid, cid, a, f) {
-    const name = BYID[cid].name, lbl = rewardLabel(tid), done = isDone(sc, tid, cid);
-    const snap = [JSON.stringify(S.done[sc].map), JSON.stringify([S.items, S.mlog])];
-    let msg = '';
-    if (a === 'u') {
-      const all = rewardRuns(sc, tid, cid), r = f ? all.filter(x => x.f === f) : all;
-      if (f && !r.length && all.length) return toast(`${name}: nenhum ${f} para desfazer.`);
-      if (!r.length && !done) return;
-      if (r.length) { if (!undoReward(r[0].ts)) return toast('Não deu para devolver: os fragmentos já foram usados ou editados.'); msg = `${name}: ${r[0].f} devolvido`; if (all.length === 1) setDone(sc, tid, cid, false); }
-      else { setDone(sc, tid, cid, false); msg = `${name}: desmarcado`; }
-    } else {
-      if (!done) for (const r of rewardRuns(sc, tid, cid)) { delete r.ref; delete r.per; }   // marcações limpas antes: os itens antigos ficam só no histórico
-      setDone(sc, tid, cid, true); grantRun(sc, tid, cid, f); const n = rewardRuns(sc, tid, cid).length; msg = `${name}: ${f} · +${S.rewards[f]} ${lbl} em Materiais${n > 1 ? ' · ' + n + '×' : ''}`; }
-    save(); renderTable();
-    toast(msg, () => { S.done[sc].map = JSON.parse(snap[0]); [S.items, S.mlog] = JSON.parse(snap[1]); save(); renderTable(); });
-  }
-  // menu de contexto (botão direito / segurar): outro andar só desta vez, desfazer a última, desmarcar
-  let rwPop = null;
-  const closeRwPop = () => { document.getElementById('rwpop')?.remove(); rwPop = null; };
-  function openColPop(th, x, y) {
-    closeRwPop();
-    const sc = scOf(th), tid = th.dataset.task, lbl = rewardLabel(tid), any = activeChars().some(c => isDone(sc, tid, c.id));
-    const el = document.createElement('div'); el.id = 'rwpop'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Coluna inteira');
-    el.innerHTML = '<div class="rwh">Quem ainda não fez</div>' + ['2F', '3F'].map(f => `<button type="button" role="menuitem" data-rwa="all:${f}"><b class="${f === '2F' ? 'f2' : 'f3'}">+${f}</b><span>${esc(S.rewards[f])} ${lbl}</span></button>`).join('')
-      + '<hr><button type="button" role="menuitem" data-rwa="mark:" title="Marca como concluída sem somar itens em Materiais"><b class="f0">✓</b><span>Só marcar, sem itens</span></button>'
-      + (any ? '<button type="button" role="menuitem" class="rwo" data-rwa="clr:">Desmarcar todos</button>' : '');
-    document.body.appendChild(el);
-    const w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
-    rwPop = { sc, tid, col: true }; el.querySelector('button').focus();
-  }
-  // marca como concluída para quem ainda não fez, sem mexer nos itens de Materiais
-  function markColumn(sc, tid) {
-    const t = S.tasks[sc].find(x => x.id === tid), who = activeChars().filter(c => !isDone(sc, tid, c.id));
-    if (!who.length) return toast('Todos já estão marcados neste período.');
-    askDialog({ title: `Só marcar «${tname(t)}»?`, text: `${who.length} ${who.length === 1 ? 'personagem' : 'personagens'} ${who.length === 1 ? 'será marcado' : 'serão marcados'} como concluído, sem somar itens em Materiais.`, ok: 'Marcar sem itens' })
-      .then(ok => { if (ok) withUndo(`${tname(t)}: ${who.length} marcados sem itens`, () => who.forEach(c => setDone(sc, tid, c.id, true)), sc); });
-  }
-  function unmarkColumn(sc, tid) {
-    const t = S.tasks[sc].find(x => x.id === tid), all = activeChars();
-    askDialog({ title: `Desmarcar «${tname(t)}»?`, text: `Isso desmarca a missão de todos os personagens e devolve os itens somados por ela em Materiais.\n\nVocê poderá desfazer logo em seguida.`, ok: 'Desmarcar todos', danger: true })
-      .then(ok => { if (ok) withUndo(`${tname(t)}: coluna desmarcada`, () => all.forEach(c => setDone(sc, tid, c.id, false)), sc); });
-  }
-  function openRwPop(cell, x, y) {
-    closeRwPop();
-    const sc = scOf(cell), tid = cell.dataset.t, cid = cell.dataset.c, lbl = rewardLabel(tid), done = isDone(sc, tid, cid), n = rewardRuns(sc, tid, cid).length;
-    const el = document.createElement('div'); el.id = 'rwpop'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Opções da missão');
-    el.innerHTML = ['2F', '3F'].map(f => `<button type="button" role="menuitem" data-rwa="go:${f}"><b class="${f === '2F' ? 'f2' : 'f3'}">+${f}</b><span>${esc(S.rewards[f])} ${lbl}</span></button>`).join('')
-      + (done ? `<hr><button type="button" role="menuitem" class="rwo" data-rwa="u:">${n ? '↶ Desfazer a última' : '↶ Desmarcar'}</button>` : '');
-    document.body.appendChild(el);
-    const w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
-    rwPop = { sc, tid, cid }; el.querySelector('button').focus();
-  }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#rwpop [data-rwa]'); if (!b || !rwPop) return; const { sc, tid, cid, col } = rwPop, [a, f] = b.dataset.rwa.split(':'); closeRwPop(); if (col) { if (a === 'all') bulkReward(sc, tid, f); else if (a === 'mark') markColumn(sc, tid); else unmarkColumn(sc, tid); return; } rwAction(sc, tid, cid, a, f); });
-  document.addEventListener('mousedown', e => { if (rwPop && !e.target.closest('#rwpop')) closeRwPop(); });
-  document.addEventListener('keydown', e => { if (rwPop && e.key === 'Escape') { closeRwPop(); e.stopPropagation(); } }, true);
-  addEventListener('resize', closeRwPop);
-  document.addEventListener('contextmenu', e => { const c = e.target.closest && e.target.closest('[data-rc]'); if (c && route === 'missoes') { e.preventDefault(); rwAction(scOf(c), c.dataset.t, c.dataset.c, 'u', c.dataset.f); } });
-  // toque: segurar desfaz uma execução do andar (como o botão direito)
-  let lpT = 0, lpFired = false;
-  document.addEventListener('pointerdown', e => { const c = e.pointerType === 'touch' && e.target.closest && e.target.closest('[data-rc]'); if (!c) return; lpFired = false; clearTimeout(lpT); lpT = setTimeout(() => { lpFired = true; rwAction(scOf(c), c.dataset.t, c.dataset.c, 'u', c.dataset.f); }, 500); });
-  ['pointerup', 'pointercancel', 'pointermove'].forEach(ev => document.addEventListener(ev, () => clearTimeout(lpT)));
-  // soma o andar padrão para quem ainda não fez a missão neste período
-  async function bulkReward(sc, tid, f) {
-    const lbl = rewardLabel(tid), t = S.tasks[sc].find(x => x.id === tid);
-    const who = activeChars().filter(c => !isDone(sc, tid, c.id));
-    if (!who.length) return toast('Todos já fizeram esta missão neste período.');
-    const ok = await askDialog({ title: `Somar ${f} para quem ainda não fez?`, text: `${who.length} ${who.length === 1 ? 'personagem' : 'personagens'} ainda não ${who.length === 1 ? 'fez' : 'fizeram'} ${tname(t)}. Cada um recebe +${S.rewards[f]} ${lbl} em Materiais.`, ok: `Somar ${f}` });
-    if (!ok) return;
-    const snap = [JSON.stringify(S.done[sc].map), JSON.stringify([S.items, S.mlog])];
-    for (const c of who) { for (const r of rewardRuns(sc, tid, c.id)) { delete r.ref; delete r.per; } setDone(sc, tid, c.id, true); grantRun(sc, tid, c.id, f); }
-    save(); renderTable();
-    toast(`${tname(t)}: ${f} somado em ${who.length} ${who.length === 1 ? 'personagem' : 'personagens'}`, () => { S.done[sc].map = JSON.parse(snap[0]); [S.items, S.mlog] = JSON.parse(snap[1]); save(); renderTable(); });
   }
   const portrait = id => (window.PORTRAITS || {})[id];
   function avatar(c, cls = '') {
@@ -434,188 +354,6 @@
 
   const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.6 10.6 0 0112 20C5 20 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A10 10 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M14.1 14.1a3 3 0 11-4.2-4.2M1 1l22 22"/></svg>';
 
-  const ITEM_COLS = [{ k: 'arm', label: 'Fragmento do Vazio Unificado', short: 'Unificado' }, { k: 'acc', label: 'Fragmento do Vazio Apocalipse', short: 'Apocalipse' }];
-  function fragResult(r, cfg) {
-    if (r.empty) return '';
-    return `<b>${r.full}</b><i>+</i>${r.rest}`;
-  }
-  function fragTitle(r, cfg) {
-    return r.empty ? '' : `${r.full} completa${r.full === 1 ? '' : 's'} + ${r.rest}/${cfg.need} fragmentos (${r.whole} prontos + ${r.made} dos ${r.loose} soltos = ${r.total})`;
-  }
-  function itemsTotals() {
-    return ITEM_COLS.map(c => {
-      const cfg = S.itemCfg[c.k];
-      const tot = S.order.reduce((a, id) => a + fragCalc((S.items[id] || {})[c.k], cfg).total, 0);
-      return { k: c.k, full: Math.floor(tot / cfg.need), rest: tot % cfg.need, tot, pct: (tot % cfg.need) / cfg.need };
-    });
-  }
-  // filtros inteligentes (só em memória): escopo do item, filtro e ordenação
-  const IV = { sc: 'all', f: 'all', sort: 'ordem', menu: false, target: '' };
-  const IFILT = [
-    { id: 'all', label: 'Todos', tip: 'Todos os personagens' },
-    { id: 'forge', label: 'Pode forjar', tip: 'Tem fragmentos para ao menos 1 peça completa' },
-  ];
-  const ISORT = [['ordem', 'Ordem do painel'], ['full', 'Mais peças completas'], ['near', 'Mais perto de completar'], ['tot', 'Mais fragmentos']];
-  const iCols = () => (IV.sc === 'all' ? ITEM_COLS : ITEM_COLS.filter(c => c.k === IV.sc));
-  function itemMetrics(id) {
-    const rs = iCols().map(c => fragCalc((S.items[id] || {})[c.k], S.itemCfg[c.k]));
-    const need = iCols().map(c => S.itemCfg[c.k].need);
-    return {
-      full: rs.reduce((a, r) => a + r.full, 0), tot: rs.reduce((a, r) => a + r.total, 0),
-      near: Math.max(...rs.map((r, i) => r.rest / need[i])), nearOnly: rs.some((r, i) => r.full === 0 && r.rest / need[i] >= 0.75),
-    };
-  }
-  const iMatch = (id, f) => { const m = itemMetrics(id); return f === 'all' || (f === 'forge' && m.full > 0) || (f === 'near' && m.nearOnly) || (f === 'stock' && m.tot > 0) || (f === 'none' && m.tot === 0); };
-  const iVisible = () => S.order.filter(id => !S.itemHide[id]);
-  function updItemsTot() {
-    for (const t of itemsTotals()) {
-      const el = $('#itot-' + t.k); if (!el) continue;
-      el.innerHTML = `<b>${t.full}</b> <span>completa${t.full === 1 ? '' : 's'}</span> <i>+</i> <b>${t.rest}</b>`;
-      $('#ibar-' + t.k).style.width = Math.round(t.pct * 100) + '%';
-      $('#itt-' + t.k).textContent = t.tot + ' no total';
-    }
-    for (const f of IFILT) { const el = $('#ifc-' + f.id); if (el) el.textContent = S.order.filter(id => iMatch(id, f.id)).length; }
-  }
-  const HAMMER = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-3 3-6-6zM12 8L4 16l4 4 8-8"/></svg>';
-  function cellRes(r, cfg) {
-    const pct = Math.round((r.rest / cfg.need) * 100);
-    return `<span class="ipt">${r.empty ? '<span class="i0">—</span>' : `${r.full ? `<span class="ifull" title="${r.full} peça${r.full === 1 ? '' : 's'} completa${r.full === 1 ? '' : 's'} para forjar">${r.full}×</span>` : ''}<b>${r.rest}</b><small>/${cfg.need}</small>`}</span><span class="ipb${pct >= 75 && !r.full ? ' near' : ''}"><i style="width:${r.empty ? 0 : pct}%"></i></span>`;
-  }
-  function refreshCell(id, k) {
-    const cfg = S.itemCfg[k], r = fragCalc((S.items[id] || {})[k], cfg), el = $('#fr-' + id + '-' + k), fb = $('#fb-' + id + '-' + k);
-    if (!el) return;
-    el.innerHTML = cellRes(r, cfg); el.title = fragTitle(r, cfg); el.classList.toggle('can', r.full > 0);
-    fb.disabled = r.full < 1; fb.title = r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar';
-  }
-  // uma linha de UMA tabela (Unificado e Apocalipse ficam em tabelas separadas)
-  const itemRowHTML = k => id => {
-    const c = BYID[id];
-    return `<div class="trow${(S.items[id] && Object.keys(S.items[id]).length) ? ' has' : ''}"><span class="ich">${avatar(c)}<b>${esc(c.name)}</b></span>${ITEM_COLS.filter(col => col.k === k).map(col => {
-      const t = (S.items[id] || {})[col.k] || '', cfg = S.itemCfg[col.k], r = fragCalc(t, cfg);
-      return `<div class="icell"><input class="fin" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0" data-ch="${id}" data-k="${col.k}" value="${esc(t)}" aria-label="${col.label} de ${esc(c.name)}"><span class="ipg${r.full > 0 ? ' can' : ''}" id="fr-${id}-${col.k}" title="${esc(fragTitle(r, cfg))}">${cellRes(r, cfg)}</span><button type="button" class="ifg" id="fb-${id}-${col.k}" data-forge="${id}.${col.k}" ${r.full > 0 ? '' : 'disabled'} title="${r.full ? `Forjar 1 (consome ${cfg.need}) · ${r.full} disponíve${r.full === 1 ? 'l' : 'is'}` : 'Sem peça completa para forjar'}" aria-label="Forjar ${col.label}">${HAMMER}</button></div>`;
-    }).join('')}</div>`;
-  };
-  const itemTableHTML = (col, ids, ic) => `<div class="card fill itcard" data-itab="${col.k}"><div class="ttab" id="igrid-${col.k}"><div class="trow thd"><span>Personagem</span><div class="ihc"><img src="${ic[col.k] || ''}" alt=""><span>${col.short}</span></div></div>${ids.length ? `<div class="tbody" style="--ir:${ids.length}">${ids.map(itemRowHTML(col.k)).join('')}</div>` : '<p class="iempty">Nenhum personagem neste filtro.</p>'}</div></div>`;
-  function renderItems() {
-    const ic = window.ITEMICONS || {}, ids = iVisible(), shown = ids.length;
-    $('#view').innerHTML = `
-      <div class="head ihead"><div><h1>Materiais</h1><p>Digite <b>prontos,soltos</b> (ex.: <b>5,86</b>) · resultado = total/peça (40/40 = 1 inteira) · Enter/↑↓ desce de personagem</p></div>
-      </div>
-      <div class="mtabs" role="tablist"><button role="tab" aria-selected="true">Vazio</button></div>
-      <div class="ifb">
-        <div class="colswrap"><button class="btn small" id="ipmBtn" data-ipm aria-haspopup="true" aria-expanded="${IV.menu}">Personagens <b>${shown}/${S.order.length}</b></button>
-          <div class="colsmenu ipmenu${IV.menu ? ' open' : ''}" id="ipm" role="group" aria-label="Personagens na lista"><div class="mh">Personagens na lista <span class="ipact"><button data-ipall="1">Todos</button><button data-ipall="0">Nenhum</button></span></div><div class="ipgrid">${S.order.map(id => `<label class="ipk"><input type="checkbox" data-ipc="${id}" ${S.itemHide[id] ? '' : 'checked'}>${avatar(BYID[id])}<span>${esc(BYID[id].name)}</span></label>`).join('')}</div></div></div>
-        <details class="irules"><summary>Regras</summary><div>${ITEM_COLS.map(c => { const cfg = S.itemCfg[c.k]; return `<label>${c.short}: peça = <input class="icfg" data-cfg="${c.k}.need" value="${cfg.need}" inputmode="numeric"> · <input class="icfg" data-cfg="${c.k}.per" value="${cfg.per}" inputmode="numeric"> soltos = 1</label>`; }).join('')}<label>Recompensa por clique em cada fragmento (prontos,soltos): ${['2F', '3F'].map(f => `${f} <input class="icfg" data-rwcfg="${f}" value="${esc(S.rewards[f])}" inputmode="decimal" aria-label="Recompensa ${f}">`).join(' · ')}</label>${S.tasks.weekly.filter(t => t.grp === 'vazio').map(t => `<label>Ao concluir <b>${esc(t.name)}</b> em Missões, entrega em: <select class=\"icfg msel\" data-mrw=\"${esc(t.id)}\" aria-label=\"Fragmento entregue ao concluir ${esc(t.name)}\"><option value=\"\">Nenhum</option>${ITEM_COLS.map(c => `<option value=\"${c.k}\"${S.missionRewards[t.id] === c.k ? ' selected' : ''}>${c.short}</option>`).join('')}</select></label>`).join('')}</div></details>
-        <div class="rwd">
-          <button class="btn small" data-rwhist title="Ver onde cada recompensa foi inserida">Histórico <b>${S.mlog.length}</b></button>
-        </div>
-      </div>
-      <div class="idual">${ITEM_COLS.map(col => itemTableHTML(col, ids, ic)).join('')}</div>
-      <div class="itoast" id="itoast" hidden></div>`;
-    updItemsTot();
-  }
-  addEventListener('resize', () => { if (route === 'itens') renderItems(); });
-  // recompensas das missões (2F / 3F): somam "prontos,soltos" nos dois fragmentos do personagem e ficam no histórico
-  const splitFrag = t => { const [a, b] = String(t || '').split(','); return [+a || 0, +b || 0]; };
-  const fragStr = (w, l) => (w || l) ? `${w},${l}` : '';
-  function rewardToast(html) {
-    const tt = $('#itoast'); if (!tt) return;
-    tt.hidden = false; tt.innerHTML = html;
-    clearTimeout(iToastT); iToastT = setTimeout(() => { const x = $('#itoast'); if (x) x.hidden = true; }, 9000);
-  }
-  // desfaz uma entrada do histórico: só se ainda houver esse saldo (por exemplo, não foi gasto numa forja)
-  function undoReward(ts) {
-    const i = S.mlog.findIndex(e => e.ts === ts); if (i < 0) return false;
-    const e = S.mlog[i], [aw, al] = splitFrag(e.add), next = {}, cols = ITEM_COLS.filter(c => e.k === 'both' || c.k === e.k);
-    for (const col of cols) { const [w, l] = splitFrag((S.items[e.id] || {})[col.k]); if (w < aw || l < al) { rewardToast('Não dá para desfazer: os fragmentos deste personagem já foram usados ou editados.'); return false; } next[col.k] = fragStr(w - aw, l - al); }
-    for (const col of cols) { if (next[col.k]) (S.items[e.id] = S.items[e.id] || {})[col.k] = next[col.k]; else if (S.items[e.id]) delete S.items[e.id][col.k]; }
-    S.mlog.splice(i, 1); save(); return true;
-  }
-  function histHTML() {
-    if (!S.mlog.length) return '<p class="note">Nenhuma recompensa inserida ainda. Use os botões 2F e 3F.</p>';
-    const fmt = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const by = {}; for (const e of S.mlog) { const [w, l] = splitFrag(e.add); const b = by[e.id] = by[e.id] || { n: 0, w: 0, l: 0 }; b.n++; b.w += w; b.l += l; }
-    return `<div class="hsum">${Object.keys(by).map(id => `<span class="hchip">${esc(BYID[id].name)} <b>${by[id].n}×</b></span>`).join('')}</div>
-      <table class="htab"><thead><tr><th>Quando</th><th>Personagem</th><th>Fragmento</th><th>Recompensa</th><th></th></tr></thead><tbody>${S.mlog.map(e => `<tr><td>${fmt(e.ts)}</td><td><span class="ich">${avatar(BYID[e.id])}<b>${esc(BYID[e.id].name)}</b></span></td><td>${e.k === 'both' ? 'Ambos' : ITEM_COLS.find(c => c.k === e.k).short}</td><td><b>${e.f}</b> <span class="hadd">+${esc(e.add)}</span>${e.ref ? ' <small class="hsrc" title="Entrou ao concluir a missão em Missões">missão</small>' : ''}</td><td><button class="btn small ghost" data-hundo="${e.ts}" title="Remove esta entrada e subtrai a recompensa">Desfazer</button></td></tr>`).join('')}</tbody></table>`;
-  }
-  function openHist() {
-    let d = $('#hdlg');
-    if (!d) { d = document.createElement('div'); d.className = 'modal-bg'; d.id = 'hdlg'; d.innerHTML = '<div class="cmodal omodal hmodal" role="dialog" aria-modal="true" aria-labelledby="htitle"><div class="ohd"><h3 class="otitle" id="htitle">Histórico de recompensas</h3><span class="sp" style="flex:1"></span><button class="btn small ghost" id="hClear">Limpar histórico</button><button class="xbtn" id="hClose" aria-label="Fechar histórico" title="Fechar (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="obody" id="hBody"></div></div>'; document.body.appendChild(d); }
-    $('#hBody').innerHTML = histHTML(); d.classList.add('open'); $('#hClose').focus();
-  }
-  const closeHist = () => { $('#hdlg')?.classList.remove('open'); if (route === 'itens') renderItems(); };
-  document.addEventListener('click', async e => {
-    const h = e.target.closest && e.target.closest('#hdlg');
-    if (h) {
-      if (e.target.closest('#hClose') || e.target === h) closeHist();
-      else if (e.target.closest('#hClear')) { if (await askDialog({ title: 'Limpar o histórico?', text: 'Só o histórico é apagado; os fragmentos dos personagens não mudam.', ok: 'Limpar histórico', danger: true })) { S.mlog = []; save(); $('#hBody').innerHTML = histHTML(); } }
-      else { const u = e.target.closest('[data-hundo]'); if (u && undoReward(+u.dataset.hundo)) { $('#hBody').innerHTML = histHTML(); } else if (u) { const m = document.createElement('p'); m.className = 'note hwarn'; m.textContent = 'Não dá para desfazer: os fragmentos deste personagem já foram usados ou editados.'; $('#hBody').prepend(m); setTimeout(() => m.remove(), 4000); } }
-      return;
-    }
-    if (route !== 'itens') return;
-    if (e.target.closest('[data-rwhist]')) openHist();
-  });
-  document.addEventListener('change', e => {
-    if (route !== 'itens') return;
-    if (e.target.dataset && e.target.dataset.mrw) { S.missionRewards[e.target.dataset.mrw] = e.target.value; save(); return; }
-    const c = e.target.closest && e.target.closest('[data-rwcfg]');
-    if (c) { const v = cleanFrag(c.value); if (v) { S.rewards[c.dataset.rwcfg] = v; save(); } renderItems(); }
-  });
-  // forjar: consome uma peça completa (need), primeiro dos prontos e depois dos soltos
-  let lastForge = null, iToastT = 0;
-  function forge(id, k) {
-    const cfg = S.itemCfg[k], t = (S.items[id] || {})[k] || '', r = fragCalc(t, cfg);
-    if (r.full < 1) return;
-    let whole = r.whole, loose = r.loose, u = cfg.need; const tw = Math.min(whole, u); whole -= tw; u -= tw; loose -= u * cfg.per;
-    const nt = whole || loose ? `${whole},${loose}` : '';
-    lastForge = { id, k, prev: t };
-    (S.items[id] = S.items[id] || {})[k] = nt; if (!nt) delete S.items[id][k];
-    save(); renderItems();
-    const tt = $('#itoast'); if (!tt) return;
-    tt.hidden = false; tt.innerHTML = `Forjado <b>1 ${ITEM_COLS.find(c => c.k === k).label}</b> · ${esc(BYID[id].name)} <button type="button" data-undoforge>Desfazer</button>`;
-    clearTimeout(iToastT); iToastT = setTimeout(() => { const x = $('#itoast'); if (x) x.hidden = true; }, 9000);
-  }
-  document.addEventListener('click', e => {
-    if (route !== 'itens') return;
-    const f = e.target.closest('[data-forge]'), u = e.target.closest('[data-undoforge]'), sc = e.target.closest('[data-isc]'), fl = e.target.closest('[data-if]');
-    const pm = e.target.closest('[data-ipm]'), pa = e.target.closest('[data-ipall]');
-    if (pm) { IV.menu = !IV.menu; $('#ipm').classList.toggle('open', IV.menu); pm.setAttribute('aria-expanded', String(IV.menu)); }
-    else if (pa) { for (const id of S.order) { if (pa.dataset.ipall === '1') delete S.itemHide[id]; else S.itemHide[id] = true; } save(); renderItems(); }
-    else if (IV.menu && !e.target.closest('.colswrap')) { IV.menu = false; $('#ipm').classList.remove('open'); $('#ipmBtn').setAttribute('aria-expanded', 'false'); }
-    if (pm || pa) return;
-    if (f) { const [id, k] = f.dataset.forge.split('.'); forge(id, k); }
-    else if (u && lastForge) { const { id, k, prev } = lastForge; lastForge = null; (S.items[id] = S.items[id] || {})[k] = prev; if (!prev) delete S.items[id][k]; save(); renderItems(); }
-    else if (sc) { IV.sc = sc.dataset.isc; renderItems(); }
-    else if (fl) { IV.f = IV.f === fl.dataset.if && fl.dataset.if !== 'all' ? 'all' : fl.dataset.if; renderItems(); }
-  });
-  document.addEventListener('change', e => {
-    const c = e.target.closest && e.target.closest('[data-ipc]');
-    if (route === 'itens' && c) { if (c.checked) delete S.itemHide[c.dataset.ipc]; else S.itemHide[c.dataset.ipc] = true; save(); renderItems(); }
-  });
-  document.addEventListener('keydown', e => { if (route === 'itens' && IV.menu && e.key === 'Escape') { IV.menu = false; $('#ipm')?.classList.remove('open'); e.stopPropagation(); } }, true);
-  document.addEventListener('keydown', e => {
-    const t = e.target;
-    if (route !== 'itens' || !t.classList || !t.classList.contains('fin') || (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
-    const all = [...document.querySelectorAll('.fin[data-k="' + t.dataset.k + '"]')], i = all.indexOf(t) + (e.key === 'ArrowUp' ? -1 : 1);
-    if (all[i]) { e.preventDefault(); all[i].focus(); }
-  });
-  document.addEventListener('change', e => { if (route === 'itens' && e.target.id === 'isort') { IV.sort = e.target.value; renderItems(); } });
-  document.addEventListener('input', e => {
-    const t = e.target;
-    if (t.classList && t.classList.contains('fin')) {
-      const v = cleanFrag(t.value); if (v !== t.value) t.value = v;
-      const id = t.dataset.ch, k = t.dataset.k;
-      (S.items[id] = S.items[id] || {})[k] = v; if (!v) delete S.items[id][k];
-      save(); refreshCell(id, k); { const row = t.closest('.trow'); if (row) row.classList.toggle('has', !!(S.items[id] && Object.keys(S.items[id]).length)); } updItemsTot();
-    }
-  });
-  document.addEventListener('change', e => {
-    const t = e.target;
-    if (t.classList && t.classList.contains('icfg')) {
-      const [k, f] = t.dataset.cfg.split('.'); S.itemCfg[k][f] = clamp(Math.round(+t.value) || S.itemCfg[k][f], 1, 9999); save(); renderItems();
-    }
-  });
-
   function renderView() {
     const m = MODULES.find(x => x.id === route) || MODULES[0];
     const v = $('#view');
@@ -623,7 +361,6 @@
       v.innerHTML = `<div class="card soon"><h2>${m.label}</h2><p class="muted">${m.desc}</p><p class="muted">Este módulo ainda não existe — é o próximo passo do painel.</p></div>`;
       return;
     }
-    if (route === 'itens') { renderItems(); requestAnimationFrame(alignHead); return; }
     if (route === 'blacklist') { renderBlacklist(); requestAnimationFrame(alignHead); return; }
     if (route === 'personagens') {
       v.innerHTML = `
@@ -691,25 +428,16 @@
   function tblParts(sc) {
     const all = activeChars(), allTasks = liveTasks(sc), tasks = allTasks.filter(t => !isHidden(t.id));
     const head = tasks.map(t => {
-      const n = all.filter(c => isComplete(sc, t.id, c.id)).length, tot = all.length;
+      const n = all.filter(c => isDone(sc, t.id, c.id)).length, tot = all.length;
       const cls = n === tot && tot ? 'ok' : n === 0 ? 'bad' : 'warn';
-      return `<th class="task${S.missionRewards[t.id] ? ' rwc' : ''}" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cnt ${cls}">${n}/${tot}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
+      return `<th class="task" data-task="${esc(t.id)}" draggable="true" tabindex="0" scope="col"><div class="th-in"><span class="tt">${esc(tname(t))}</span>${S.missionRewards[t.id] ? `<span class="cnt ${cls}">${n}/${tot}</span>` : `<span class="cnt ${cls}">${n}/${tot}</span>`}</div>
 </th>`;
     }).join('');
-    const rcell = (t, c, ru, d) => {
-      const cnt = x => ru.filter(e => e.f === x).length, sum = ['2F', '3F'].map(x => cnt(x) ? cnt(x) + '× ' + x : '').filter(Boolean).join(' · ');
-      const sign = x => { const n = cnt(x); return `<button type="button" class="rf ${x === '2F' ? 'f2' : 'f3'}${n ? ' on' : ''}" data-rc data-f="${x}" data-t="${esc(t.id)}" data-c="${c.id}" aria-label="${esc(c.name)}, ${esc(tname(t))}: somar ${x} (${n} feita${n === 1 ? '' : 's'})" title="${x}: ${n}× neste período. Clique: +${x} (+${esc(S.rewards[x])} ${rewardLabel(t.id)}). Botão direito: desfazer um">${x}${n > 1 ? `<sup>${n}</sup>` : ''}</button>`; };
-      return `<span class="rcell" title="${sum ? sum + ' neste período' : ''}">${sign('2F')}${sign('3F')}</span>`;
-    };
-    const runs = {}; for (const e of S.mlog) if (e.ref && e.per === S.done[sc].key) (runs[e.ref] = runs[e.ref] || []).push(e);
-    const rows = onlyPend ? all.filter(c => tasks.some(t => !isComplete(sc, t.id, c.id))) : all;
+    const rows = onlyPend ? all.filter(c => tasks.some(t => !isDone(sc, t.id, c.id))) : all;
     const body = rows.map(c => {
-      const full = tasks.length && tasks.every(t => isComplete(sc, t.id, c.id));
+      const full = tasks.length && tasks.every(t => isDone(sc, t.id, c.id));
       const cells = tasks.map(t => {
-        const d = isDone(sc, t.id, c.id), rw = !!S.missionRewards[t.id];
-        const ru = rw && d ? runs[`${sc}:${t.id}:${c.id}`] || [] : [];
-        // marcada sem itens: mesmo marcador de concluído das outras colunas (sem 2F/3F; clicar desmarca)
-        if (rw && !(d && !ru.length)) { const st = ru.length >= 2 ? 2 : ru.length === 1 ? 1 : 0; return `<td class="rwc s${st}">${rcell(t, c, ru, d)}</td>`; }
+        const d = isDone(sc, t.id, c.id);
         return `<td><button class="cell ${d ? 'done' : 'todo'}" data-c="${c.id}" data-t="${esc(t.id)}" aria-pressed="${d}" aria-label="${esc(c.name)} — ${esc(t.name)}: ${d ? 'concluído' : 'pendente'}">${d ? CHECK : XICON}</button></td>`;
       }).join('') + '<td class="fx"></td>';
       return `<tr data-id="${c.id}" class="${full ? 'all-done' : ''}"><td class="name"><div class="who">
@@ -740,7 +468,7 @@
   function sumBarHTML() {
     const all = activeChars(), seg = sc => {
       const ts = liveTasks(sc).filter(t => !isHidden(t.id)), tot = ts.length * all.length;
-      const left = ts.reduce((a, t) => a + all.filter(c => !isComplete(sc, t.id, c.id)).length, 0);
+      const left = ts.reduce((a, t) => a + all.filter(c => !isDone(sc, t.id, c.id)).length, 0);
       return { sc, left, tot, label: sc === 'weekly' ? 'Semanais' : 'Diárias' };
     };
     const hid = S.paneHide || {}, list = (wantDual() ? ['weekly', 'daily'].filter(k => !hid[k]) : [scope]).map(seg);
@@ -1284,10 +1012,10 @@
   // o cabeçalho de cada aba acompanha a largura do conteúdo centralizado
   function alignHead() {
     const v = $('#view'); if (!v) return;
-    const tops = [...v.querySelectorAll(':scope > .head, :scope > .mtabs, :scope > .ifb')];
+    const tops = [...v.querySelectorAll(':scope > .head')];
     tops.forEach(el => { el.style.maxWidth = ''; });
     if (matchMedia('(max-width: 760px)').matches) return;
-    const boxes = [...v.querySelectorAll('.dual > .dp, :scope > .card.fill, .idual > .card, :scope > .bllist')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+    const boxes = [...v.querySelectorAll('.dual > .dp, :scope > .card.fill, :scope > .bllist')].map(e => e.getBoundingClientRect()).filter(r => r.width);
     if (!boxes.length) return;
     const w = Math.max(...boxes.map(r => r.right)) - Math.min(...boxes.map(r => r.left));
     // mínimo de 1000 px: com uma tabela estreita o resumo e os botões quebravam em duas linhas e empurravam a tela para baixo
@@ -1393,7 +1121,7 @@
   const tip = $('#tip');
   function showTip(th) {
     const sc = scOf(th), t = S.tasks[sc].find(x => x.id === th.dataset.task); if (!t) return;
-    const pend = activeChars().filter(c => !isComplete(sc, t.id, c.id));
+    const pend = activeChars().filter(c => !isDone(sc, t.id, c.id));
     tip.innerHTML = `<h4>${esc(tname(t))} — ${pend.length ? `${pend.length} pendente${pend.length > 1 ? 's' : ''}` : 'tudo concluído'}</h4>` +
       (pend.length ? `<div class="list">${pend.map(c => `<span class="chip">${avatar(c)}${esc(c.name)}</span>`).join('')}</div>` : '<span class="muted">Ninguém com recompensa pendente.</span>');
     tip.style.display = 'block';
@@ -1417,9 +1145,9 @@
   }
   // guarda o estado das marcações para permitir "Desfazer" em ações em lote
   function withUndo(msg, fn, sc = scope) {
-    const snap = JSON.stringify(S.done[sc].map), snapR = JSON.stringify([S.items, S.mlog]);
+    const snap = JSON.stringify(S.done[sc].map);
     fn(); save(); renderTable();
-    toast(msg, () => { S.done[sc].map = JSON.parse(snap); [S.items, S.mlog] = JSON.parse(snapR); save(); renderTable(); });
+    toast(msg, () => { S.done[sc].map = JSON.parse(snap); save(); renderTable(); });
   }
 
   // ---------- Janela de confirmação própria (substitui confirm/prompt do navegador) ----------
@@ -1469,12 +1197,10 @@
     const sb = T.closest('[data-scope]');
     if (sb) { scope = sb.dataset.scope; renderTable(); return; }
     if (T.closest('[data-onlypend]')) { onlyPend = !onlyPend; renderTable(); return; }
-    const rc = T.closest('[data-rc]');
-    if (rc) { const sc = scOf(rc); if (lpFired) { lpFired = false; return; } rwAction(sc, rc.dataset.t, rc.dataset.c, 'go', rc.dataset.f || curFloor(rc.dataset.t)); return; }
     const cell = T.closest('.cell');
     if (cell) { const sc = scOf(cell); setDone(sc, cell.dataset.t, cell.dataset.c, !isDone(sc, cell.dataset.t, cell.dataset.c)); save(); renderTable(); return; }
     const th = T.closest('th.task');
-    if (th) { hideTip(); if (S.missionRewards[th.dataset.task]) { const r = th.getBoundingClientRect(); openColPop(th, r.left, r.bottom + 4); } else toggleColumn(th.dataset.task, scOf(th)); return; }
+    if (th) { hideTip(); toggleColumn(th.dataset.task, scOf(th)); return; }
     const solo = T.closest('[data-solo]');
     if (solo) { const sc = scOf(solo); for (const t of liveTasks(sc)) { if (t.id !== solo.dataset.solo) S.hidden[t.id] = true; else delete S.hidden[t.id]; } save(); renderTable(); return; }
     if (T.closest('[data-showall]')) { for (const t of S.tasks[scOf(T)]) delete S.hidden[t.id]; save(); renderTable(); return; }
@@ -1521,7 +1247,6 @@
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.ccard')) { e.preventDefault(); openChar(e.target.dataset.open); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('th.task')) { e.preventDefault(); toggleColumn(e.target.dataset.task, scOf(e.target)); }
-    if (e.key === 'Escape' && $('#hdlg')?.classList.contains('open')) { closeHist(); return; }
     if (e.key === 'Escape' && $('#odlg')?.classList.contains('open')) { closeOrder(); return; }
     if (e.key === 'Escape') {
       if ($('#cdlg').classList.contains('open')) { const cm = $('#cmenu'), am = $('#attrMenu'), pm = $('#partMenu'); if (cm && !cm.hidden) { setSwitch(false); $('#cswitch').focus(); } else if (pm && !pm.hidden) { setPartMenu(false); $('#partBtn').focus(); } else if (am && !am.hidden) { setAttrMenu(false); $('#attrBtn').focus(); } else closeChar(); }
@@ -1542,10 +1267,10 @@
 
   // ---------- Painel de ordenação (único lugar onde a ordem dos personagens muda) ----------
   const OPRE = [['game', 'Ordem do jogo'], ['alpha', 'Alfabética (A → Z)'], ['level', 'Maior nível'], ['awk', 'Maior despertar'], ['saved', 'Minha ordem padrão']];
-  const refreshOrder = () => { if (route === 'itens') renderItems(); else if (route === 'personagens' || route === 'missoes') renderBody(); };
+  const refreshOrder = () => { if (route === 'personagens' || route === 'missoes') renderBody(); };
   function orderHTML() {
     const n = S.order.length, rows = Math.ceil(n / 2);
-    return `<div class="ohd"><h2 class="otitle" title="Vale para Missões, Personagens e Materiais">Ordem dos personagens <small>arraste ou use ↑ ↓</small></h2><button class="xbtn" data-oclose aria-label="Fechar">&times;</button></div>
+    return `<div class="ohd"><h2 class="otitle" title="Vale para Missões e Personagens">Ordem dos personagens <small>arraste ou use ↑ ↓</small></h2><button class="xbtn" data-oclose aria-label="Fechar">&times;</button></div>
       <div class="obody"><div class="otools"><label>Organizar por <select id="oPre">${OPRE.map(([v, t]) => `<option value="${v}"${v === 'saved' && !S.defaultOrder ? ' disabled' : ''}>${t}</option>`).join('')}</select></label>
           <button class="btn small" data-opre>Aplicar critério</button><span class="sp"></span>
           <button class="btn small ghost" data-osave title="Usa a ordem atual como padrão para “Minha ordem padrão”">Salvar como padrão</button></div>
@@ -1713,7 +1438,7 @@
     return `<div class="trow ${rot ? 'is-rot' : ''}">
       <div class="tmv"><button class="ib" data-tmove="${sc}:${id}:-1" aria-label="Subir ${esc(t.name)}" title="Subir" ${i === 0 ? 'disabled' : ''}>${UP}</button><button class="ib" data-tmove="${sc}:${id}:1" aria-label="Descer ${esc(t.name)}" title="Descer" ${i === n - 1 ? 'disabled' : ''}>${DOWN}</button></div>
       <input type="text" class="tname" data-rename="${sc}:${id}" value="${esc(t.name)}" placeholder="Nome da missão" aria-label="Nome da missão">
-      <select class="kind" data-kind="${key}" aria-label="Tipo da missão ${esc(t.name)}" title="Fixa: a coluna é sempre a mesma. Rotativa: a missão muda de tempos em tempos e você escolhe qual está valendo.">
+      <select class="kind" data-kind="${key}" aria-label="Tipo da missão ${esc(t.name)}" title="Fixa: a coluna é sempre a mesma. Rotativa: a missão muda a cada reset semanal, na ordem das opções.">
         <option value="fixa" ${rot ? '' : 'selected'}>Fixa</option><option value="rot" ${rot ? 'selected' : ''}>Rotativa</option></select>
       <button class="ib danger" data-deltask="${sc}:${id}" aria-label="Remover ${esc(t.name)}" title="Remover">${TRASH}</button>
       ${rot ? `<div class="rotbox">
@@ -1760,7 +1485,7 @@
           <button class="addbtn" data-addtask="weekly">+ Adicionar missão semanal</button></div>
         <div class="card2"><h4>Diárias</h4>${S.tasks.daily.map((t, i, a) => taskRow('daily', t, i, a.length)).join('')}
           <button class="addbtn" data-addtask="daily">+ Adicionar missão diária</button></div>
-        <p class="note">Toda missão pode ser <b>Fixa</b> (a coluna é sempre a mesma) ou <b>Rotativa</b> (a missão muda de tempos em tempos, como as do Vazio). Na rotativa você lista as opções e marca a que está valendo; o cabeçalho da coluna mostra essa opção.</p>`,
+        <p class="note">Toda missão pode ser <b>Fixa</b> (a coluna é sempre a mesma) ou <b>Rotativa</b> (a missão muda a cada reset semanal, como as do Vazio). Na rotativa você lista as opções em ordem e marca a que vale nesta semana; as próximas avançam sozinhas e o cabeçalho da coluna mostra a atual.</p>`,
       equip: () => `
         <p class="lead">Os espaços seguem o jogo: Arma, Armadura, Acessórios e Joias. Aqui você renomeia, troca ícones e ajusta as faixas dos atributos.</p>
         <div class="card2"><h4>Espaços de equipamento</h4>${S.slots.map(sl => `
@@ -1771,7 +1496,7 @@
         ${S.slots.length ? recHTML() : ''}
         <p class="note">Cada personagem guarda, por espaço, o nome do item, o aprimoramento (+N) e os atributos. O botão <b>Ícone</b> troca o desenho padrão por uma imagem sua (por exemplo, o ícone do item do Vazio). Remover um espaço apenas o esconde das telas.</p>`,
       ordem: () => `
-        <p class="lead">A ordem dos personagens é única e vale para Missões, Personagens e Materiais. Ela só pode ser alterada no painel de ordenação, com os botões ↑ e ↓.</p>
+        <p class="lead">A ordem dos personagens é única e vale para Missões e Personagens. Ela só pode ser alterada no painel de ordenação, com os botões ↑ e ↓.</p>
         <div class="actions"><button class="btn primary" id="oOpen">Abrir painel de ordenação</button></div>
         <p class="note">Nível, despertar e quem aparece nas missões ficam no menu <b>Personagens</b>.</p>`,
       backup: () => `
@@ -1800,7 +1525,7 @@
     const th = t.closest('button[data-theme]');
     if (th) { S.theme = th.dataset.theme; document.documentElement.dataset.theme = S.theme; save(); renderSettings(); return; }
     const rsel = t.closest('[data-rsel]');
-    if (rsel) { const [rsc, rid] = (rsel.closest('.trow').querySelector('[data-ropts]')?.dataset.ropts || ':').split(':'), vr = S.tasks[rsc]?.find(x => x.id === rid); if (vr) { vr.rotSel = rsel.dataset.rsel; save(); renderSettings(); } return; }
+    if (rsel) { const [rsc, rid] = (rsel.closest('.trow').querySelector('[data-ropts]')?.dataset.ropts || ':').split(':'), vr = S.tasks[rsc]?.find(x => x.id === rid); if (vr) { vr.rotSel = rsel.dataset.rsel; vr.rotAt = periodStart('weekly').getTime(); save(); renderSettings(); } return; }
     const day = t.closest('[data-day]');
     if (day) { applyReset(() => { S.reset.weekDay = +day.dataset.day; }); renderSettings(); return; }
     const tm = t.closest('[data-tmove]');
@@ -1896,8 +1621,8 @@
     }
     if (t.dataset.kind) {
       const [sc, id] = t.dataset.kind.split(':'), task = S.tasks[sc]?.find(x => x.id === id); if (!task) return;
-      if (t.value === 'rot') { task.rotOpts = task.rotOpts || (task.grp === 'vazio' ? ['V1', 'V2', 'V3'] : ['Opção 1', 'Opção 2']); task.rotSel = task.rotSel || task.rotOpts[0]; }
-      else { delete task.rotOpts; delete task.rotSel; }
+      if (t.value === 'rot') { task.rotOpts = task.rotOpts || (task.grp === 'vazio' ? ['V1', 'V2', 'V3'] : ['Opção 1', 'Opção 2']); task.rotSel = task.rotSel || task.rotOpts[0]; task.rotAt = periodStart('weekly').getTime(); }
+      else { delete task.rotOpts; delete task.rotSel; delete task.rotAt; }
       save(); renderSettings(); return;
     }
     if (t.dataset.ropts) {

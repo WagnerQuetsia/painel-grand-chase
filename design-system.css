@@ -8,7 +8,7 @@
    Alturas de controle: 32 (P) · 40 (M) · 48 (G). Raios: 6 · 8 · 12 · 16.
    ===================================================================== */
 /* ÍNDICE: busque por "======" para achar as seções (Missões: menus · Conta e portão · Avisos); as demais seguem
-   por módulo (Materiais, Missões do Vazio, Modal de configurações).
+   por módulo (Missões do Vazio, Modal de configurações).
    Regra: ao acrescentar estilos, coloque-os junto do módulo a que pertencem; nunca cole no fim do arquivo.
    Antes de publicar: node scripts/verifica.js */
 :root {
@@ -92,7 +92,7 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 #toast { border-radius: var(--r-md); box-shadow: var(--shadow-2); }
 
 /* ---------- Ícones: traço único de 2px ---------- */
-.xbtn svg, .ifg svg, .nav svg { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.xbtn svg, .nav svg { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Movimento reduzido ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -136,9 +136,8 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
   thead th:first-child { z-index: 4; }
   .cell, .cell.todo, .cell.done { width: 44px; height: 44px; }
 
-  /* Materiais */
-  .itcard { width: 100% !important; overflow-x: auto; }
-  .itcard .ttab { min-width: 520px; }
+  
+  
 
   /* janelas */
   .modal-bg { padding: var(--s-2); align-items: flex-end; }
@@ -161,15 +160,14 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
   .cgrid .cm b, .cgrid.compact .cm b { max-width: 100%; padding-right: 0; font-size: var(--fs-md); }
   .cgrid .cp img, .cgrid .cp .ph { width: 48px; height: 48px; }
   .cgrid .cstrip i { height: 12px; }
-  /* Materiais: campos e botão de forjar com 44px */
   .fin { min-height: 44px; }
-  .tbody .icell { grid-template-columns: 76px minmax(74px, auto) 44px; }
-  .tbody .ifg, .ifg { width: 44px; height: 44px; }
+  
+  
   .tbody .trow { min-height: 52px; }
-  .ipk { min-height: 44px; }
+  
 }
 @media (max-width: 760px) {
-  .tbody .fin, .fin, .icfg { min-height: 44px; height: 44px; }
+  .tbody .fin, .fin { min-height: 44px; height: 44px; }
   .nm { min-height: 44px; display: inline-flex; align-items: center; }
   .who { gap: var(--s-2); }
 }
@@ -231,90 +229,9 @@ kbd { font: 700 var(--fs-xs)/1 inherit; padding: 2px 6px; border: 1px solid var(
 .dual col.fx { display: table-column; }
 .dual .dtbl table { width: 100%; }
 
-/* ---------- Materiais: histórico e regras de recompensa ---------- */
-.ifb .rwd { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; flex-wrap: wrap; }
-.rwd .btn[data-rw] { min-width: 48px; font-weight: 800; }
-.rwd .btn b { color: var(--accent); }
-.ttab { max-width: 940px; }
-.ttab .trow { grid-template-columns: minmax(104px, 1fr) minmax(230px, 1.7fr) minmax(230px, 1.7fr); }
-.tbody .icell { grid-template-columns: 72px minmax(58px, auto) 26px auto; }
-.hmodal { width: min(640px, 100%); }
-.hmodal .obody { overflow: auto; padding: var(--s-3) var(--s-4) var(--s-4); }
-.hsum { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-3); }
-.hchip { padding: 2px var(--s-3); border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: var(--fs-xs); font-weight: 700; }
-.hchip b { color: var(--accent); }
-.htab { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
-.htab th { text-align: left; color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--line); background: none; position: static; height: auto; }
-.htab td { padding: var(--s-1) var(--s-2); border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
-.htab .ich { width: auto; }
-.hadd { color: var(--ok); font-weight: 800; }
-.hwarn { color: var(--warn); }
-@media (max-width: 760px) { .ifb .rwd { margin-left: 0; width: 100%; } .ttab .trow { grid-template-columns: minmax(90px, 1fr) minmax(210px, 1.4fr) minmax(210px, 1.4fr); } }
-
-/* ---------- Materiais: uma tabela por fragmento ---------- */
-.idual { display: flex; gap: var(--s-3); flex: 1; min-height: 0; align-items: stretch; }
-.idual .itcard { flex: 1 1 0; width: auto; min-width: 0; max-width: 560px; align-self: stretch; }
-.idual .ttab, .idual .itcard .ttab { max-width: none; }
-.idual .ttab .trow, .idual .itcard .ttab .trow { grid-template-columns: minmax(96px, 1fr) minmax(220px, 1.8fr); }
-@media (max-width: 1000px) {
-  .idual { flex-direction: column; flex: none; }
-  .idual .itcard { max-width: 100%; width: 100% !important; overflow-x: auto; }
-  .idual .tbody { grid-template-rows: none; grid-auto-rows: 36px; }
-  .idual .itcard .ttab { min-width: 340px; }
-}
-@media (max-width: 760px) {
-  .irules > div { position: fixed; left: var(--s-4); right: var(--s-4); top: 30vh; max-width: none; width: auto; max-height: 60vh; overflow: auto; }
-  .ifb .rwd { min-width: 0; max-width: 100%; }
-  .irules label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
-}
-@media (max-width: 760px) {
-  .ifb { flex-wrap: wrap; gap: var(--s-2); }
-  .ifb .rwd { flex: 1 1 100%; margin-left: 0; }
-  .idual .itcard { flex: none; height: auto; min-height: 0; }
-  .idual .ttab { height: auto; }
-}
-
-/* Materiais: colunas próximas — a tabela tem a largura do conteúdo, sem esticar */
-@media (min-width: 1001px) {
-  .idual { justify-content: flex-start; }
-  .idual .itcard { flex: 0 0 auto; width: auto; max-width: none; }
-  .idual .ttab .trow, .idual .itcard .ttab .trow { grid-template-columns: 112px max-content; justify-content: start; gap: var(--s-3); padding: 0 var(--s-4); }
-  .idual .thd .ihc { justify-content: flex-start; }
-}
-
-.idual .tbody .icell { grid-template-columns: 72px minmax(60px, 76px) 24px; }
-.hsrc { margin-left: var(--s-1); padding: 1px var(--s-2); border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 700; }
-
-/* missões do Vazio: selo do andar/contagem na célula e menu para escolher 2F / 3F */
-
-/* missões do Vazio: célula única (clique = andar padrão), pontos por execução; cinza vazio · âmbar 1× · verde 2×+ */
-td.rwc { position: relative; }
-.rcell { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); height: 24px; }
-.rf { position: relative; padding: 2px 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: 800 12px/1 inherit; cursor: pointer; opacity: 0; transition: opacity var(--ease), color var(--ease); }
-.rf sup { font-size: 10px; font-weight: 800; margin-left: 1px; }
-td.rwc:hover .rf, .rf:focus-visible { opacity: .55; }
-td.s1 .rf, td.s2 .rf { opacity: .35; }
-td.s1:hover .rf, td.s2:hover .rf { opacity: .6; }
-td.rwc .rf.on, td.rwc:hover .rf.on { opacity: 1; }
-td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
-.rf:hover { opacity: 1 !important; background: var(--panel2); color: var(--text); }
-.rf.on:hover.f2 { color: #6cb6ff; } .rf.on:hover.f3 { color: #ffd166; }
-.rf:focus-visible { box-shadow: var(--ring); outline: 0; }
-.rf:active { transform: scale(.92); }
-@media (pointer: coarse) { .rf { opacity: .55; min-width: 36px; min-height: 34px; } td.s1 .rf, td.s2 .rf { opacity: .45; } .rf.on { opacity: 1; } }
-
 /* ====== 4 · Missões: menus da coluna V ====== */
 /* clique no nome da coluna V abre o menu de ação em massa */
-#rwpop .rwh { padding: var(--s-2) var(--s-3) var(--s-1); font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 /* menu de contexto */
-#rwpop { position: fixed; z-index: 70; min-width: 180px; padding: var(--s-1); background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); display: grid; gap: 2px; }
-#rwpop button { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--h-sm); padding: 0 var(--s-3); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 700 var(--fs-sm)/1 inherit; text-align: left; cursor: pointer; }
-#rwpop button b { font-weight: 800; min-width: 34px; } #rwpop button b.f2 { color: #6cb6ff; } #rwpop button b.f3 { color: #ffd166; }
-#rwpop button span { color: var(--muted); font-size: var(--fs-xs); }
-#rwpop button:hover, #rwpop button:focus-visible { background: var(--panel2); outline: 0; }
-#rwpop .rwo { color: var(--muted); }
-#rwpop hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
-@media (pointer: coarse) { #rwpop button { min-height: 44px; } }
 
 /* resumo do que falta, na linha de subtítulo de Missões */
 .sumbar { display: inline-flex; flex-wrap: wrap; gap: 0 var(--s-4); }
@@ -344,20 +261,15 @@ td.rwc .rf.f2.on { color: #6cb6ff; } td.rwc .rf.f3.on { color: #ffd166; }
   .main .head p { margin: 0; }
 }
 
-/* células 2F/3F nunca passam da altura da linha (senão a tabela semanal fica mais alta que a diária) */
-td.rwc .rcell { height: min(24px, calc(var(--rh, 26px) - 2px)); }
-td.rwc .rf { padding-top: 0; padding-bottom: 0; line-height: 16px; }
-@media (pointer: coarse) { td.rwc .rcell { height: auto; } td.rwc .rf { line-height: 1; } }
-
 /* ====== Coluna central: margens laterais iguais no topo e no conteúdo ====== */
 :root { --page: 1320px; --gutter: max(var(--s-5), calc((100vw - var(--page)) / 2)); }
 @media (min-width: 761px) {
   .side { padding-inline: var(--gutter); }
   .main { padding-inline: var(--gutter); }
-  .main > .head, .main > .mtabs, .main > .ifb { width: 100%; margin-inline: auto; }
+  .main > .head { width: 100%; margin-inline: auto; }
   .dual, .dual.one { justify-content: center; }
   .main > .card.fill.snug { margin-inline: auto; }
-  .idual { justify-content: center; }
+  
   .cgrid { align-content: start; padding-inline: 0; }
   .main > .card.fill:has(.cgrid) { background: none; border: 0; box-shadow: none; }   /* os cartões ficam soltos, sem moldura em volta */
   .cgrid .cstrip { min-height: 10px; }
@@ -401,7 +313,6 @@ td.rwc .rf { padding-top: 0; padding-bottom: 0; line-height: 16px; }
 .aname .arow input { flex: 1; min-width: 0; }
 .acct .at { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-
 /* portão de acesso: tela de login antes do painel */
 body.gated .app, body.gated #toast, body.gated #tip { display: none !important; }
 #gate { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--s-4); overflow: auto; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 10%, var(--bg)) 0%, var(--bg) 60%); }
@@ -424,22 +335,19 @@ body.gated .app, body.gated #toast, body.gated #tip { display: none !important; 
 /* ====== 7 · Avisos (toast) ====== */
 /* avisos (toast): ficam no espaço livre da barra de abas, no topo, e nunca cobrem as tabelas */
 @media (min-width: 761px) {
-  #toast, .itoast {
+  #toast {
     left: auto; right: calc(var(--gutter) + 316px); top: 4px; bottom: auto; transform: none;
     width: max-content; max-width: min(440px, calc(100vw - 2 * var(--gutter) - 940px)); box-sizing: border-box;
     flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3);
     font-size: 13px; line-height: 1.35; text-align: left; z-index: 70;
   }
-  #toast button, .itoast button { margin: 0; padding: 4px var(--s-3); border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 800 12px/1.2 inherit; cursor: pointer; }
-  #toast button:hover, .itoast button:hover { background: var(--accent); color: var(--accent-ink); }
+  #toast button { margin: 0; padding: 4px var(--s-3); border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 800 12px/1.2 inherit; cursor: pointer; }
+  #toast button:hover { background: var(--accent); color: var(--accent-ink); }
 }
 @media (min-width: 761px) and (max-width: 1199px) {
-  #toast, .itoast { top: auto; bottom: var(--s-3); right: var(--s-3); max-width: 320px; }   /* sem espaço na barra de abas */
+  #toast { top: auto; bottom: var(--s-3); right: var(--s-3); max-width: 320px; }   /* sem espaço na barra de abas */
 }
 @media (max-width: 760px) {
-  #toast, .itoast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }
+  #toast { bottom: auto; top: var(--s-3); left: var(--s-3); right: var(--s-3); transform: none; width: auto; max-width: none; z-index: 70; }
 }
 
-#rwpop button b.f0 { color: var(--ok); }
-
-td.rwc:hover
