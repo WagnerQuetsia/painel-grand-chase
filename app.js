@@ -109,8 +109,7 @@
   const notches = (id, ms) => `<span class="notches">${ms.map(m => `<i class="${m.sc}${isDone(m, id) ? ' on' : ''}"></i>`).join('')}</span>`;
   const left = ms => { const h = Math.floor(ms / 36e5); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h` : `${Math.max(1, Math.floor(ms / 6e4))}min`; };
 
-  const when = sc => new Date(nextReset(sc)).toLocaleString('pt-BR', { weekday: 'short', ...(sc === 'weekly' ? { day: '2-digit', month: '2-digit' } : {}), hour: '2-digit', minute: '2-digit' }).replace(/\./g, '').replace(/,/g, '');
-  const resetText = sc => `reseta em ${left(nextReset(sc) - Date.now())} · ${when(sc)}`;
+  const resetText = sc => `reseta em ${left(nextReset(sc) - Date.now())}`;
 
   // ---------- set: itens e edição ----------
   const slotList = () => window.GCSET.DEFSLOTS().map(s => ({ ...s, ...(D.slots || []).find(x => x.id === s.id) }));
@@ -314,7 +313,7 @@
     const head = `<div class="who" style="--c:${color(id)}">${mini ? '<button class="step" data-step="-1" aria-label="Personagem anterior">&lt;</button>' : ''}${face(id)}<div class="info"><h2>${esc(NAME[id])}</h2><p>${mini ? '' : esc(cls(id))}${n ? '' : `${mini ? '' : '<br>'}<b class="ok">tudo feito</b>`}</p></div>${mini ? '<button class="step" data-step="1" aria-label="Próximo personagem">&gt;</button>' : ''}</div>`;
     const tabs = mini ? '' : `<div class="tabs" role="group" aria-label="O que mostrar"><button data-tab="missions" aria-pressed="${tab === 'missions'}">Missões</button><button data-tab="set" aria-pressed="${tab === 'set'}">Set <kbd>.</kbd></button></div>`;
     if (!mini && tab === 'set') return head + tabs + setHTML(id);
-    return head + tabs + `${['weekly', 'daily'].map(sc => ms.some(m => m.sc === sc) ? `<h3>${SCN[sc]}<small>${mini ? resetText(sc) : `reseta em ${left(nextReset(sc) - Date.now())}`}</small></h3><div class="keys">${keys(sc)}</div>` : '').join('')}
+    return head + tabs + `${['weekly', 'daily'].map(sc => ms.some(m => m.sc === sc) ? `<h3>${SCN[sc]}<small>${resetText(sc)}</small></h3><div class="keys">${keys(sc)}</div>` : '').join('')}
       <div class="acts">${n ? '<button data-finish><kbd>0</kbd> Marcar tudo</button>' : ''}<button data-next><kbd>Enter</kbd> Próximo pendente</button>${undo.length ? '<button data-undo><kbd>⌫</kbd> Desfazer</button>' : ''}</div>`;
   }
   function playHTML() {
