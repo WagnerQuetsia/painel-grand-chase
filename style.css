@@ -146,6 +146,12 @@ main { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; p
 .isec > .mini-btn { align-self: flex-start; }
 .tolist { width: 100%; margin-bottom: 4px; }
 
+.allbtns { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
+.allbtns button:disabled { opacity: .45; cursor: default; }
+.isec h3 { display: flex; }
+.isec h3 .fold b { font-weight: 400; }
+.isec h3 .fold small { margin-left: auto; font: 600 12px 'Nunito', sans-serif; color: var(--soft); }
+
 /* blacklist */
 .black { max-width: 640px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #nick { width: 100%; padding: 14px 18px; border-radius: 14px; border: 3px solid var(--raise); background: var(--slab); font: 400 24px 'Lilita', sans-serif; outline: 0; }

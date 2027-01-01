@@ -189,10 +189,15 @@
     return `<li><div class="ihead"><b>${esc(name)}</b><small>${!fxo ? 'Roletável' : fxo.only ? 'Fixo' : 'Fixo e roletável'}</small><button class="mini-btn" data-itemedit="${esc(sec.key)}" data-name="${esc(name)}">Editar</button></div>
       ${fxo ? `<dl>${fxo.list.map(f => `<dt>${esc(f.k)}</dt><dd>${fmt(f.v, f.p)}</dd>`).join('')}</dl>${fxo.max && fxo.max < fxo.list.length ? `<p class="hint">Máximo de ${fxo.max} por personagem</p>` : ''}` : ''}</li>`;
   }
+  const opened = new Set();   // tipos abertos na aba Itens (começa tudo recolhido)
   function itemsHTML() {
-    return `<div class="catalog"><div class="cols">${sections().map(sec => {
+    const all = sections(), every = all.every(x => opened.has(x.key));
+    return `<div class="catalog"><div class="allbtns"><button class="mini-btn" data-secall="open"${every ? ' disabled' : ''}>Expandir todos</button><button class="mini-btn" data-secall="close"${opened.size ? '' : ' disabled'}>Recolher todos</button></div><div class="cols">${all.map(sec => {
       const rec = sec.slots[0].rec || [], adding = form && form.key === sec.key && !form.old;
-      return `<section class="isec" data-sec="${esc(sec.key)}"><h3>${esc(sec.name)}</h3>
+      const open = opened.has(sec.key);
+      const head = `<h3><button class="fold" data-sectoggle="${esc(sec.key)}" aria-expanded="${open}">${CHEV}<b>${esc(sec.name)}</b><small>${secNames(sec).length} ${secNames(sec).length === 1 ? 'item' : 'itens'}</small></button></h3>`;
+      if (!open) return `<section class="isec" data-sec="${esc(sec.key)}">${head}</section>`;
+      return `<section class="isec" data-sec="${esc(sec.key)}">${head}
         ${sec.slots.length > 1 ? `<p class="hint">${sec.slots.map(x => esc(x.name)).join(', ')}</p>` : ''}
         ${rec.length ? `<details><summary>Padrão de atributos que rolam</summary><dl>${rec.map(r => `<dt>${esc(r.k)}</dt><dd>${fmt(r.lo, r.p)} a ${fmt(r.hi, r.p)}</dd>`).join('')}</dl></details>` : ''}
         <ul>${secNames(sec).map(n => itemHTML(sec, n)).join('')}</ul>
@@ -413,6 +418,8 @@
     else if (d.edit != null) { editing = !editing; render(); }
     else if (d.itemedit) openForm(d.itemedit, d.name);
     else if (d.itemnew) openForm(d.itemnew);
+    else if (d.sectoggle) { opened.has(d.sectoggle) ? opened.delete(d.sectoggle) : opened.add(d.sectoggle); if (form?.key === d.sectoggle) form = null; render(); $(`[data-sectoggle="${d.sectoggle}"]`)?.focus(); }
+    else if (d.secall) { if (d.secall === 'open') for (const x of sections()) opened.add(x.key); else { opened.clear(); form = null; } render(); }
     else if ('rowadd' in d) { form.rows.push({ k: '', v: '', p: false }); render(); [...document.querySelectorAll('.frow [data-f="k"]')].pop()?.focus(); }
     else if (d.rowdel != null) { form.rows.splice(+d.rowdel, 1); render(); }
     else if ('formsave' in d) saveForm();
