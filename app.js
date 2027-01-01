@@ -460,14 +460,14 @@
     for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-current', String(b.dataset.view === view));
     summary(r, ms); renderMini();
   }
-  // o que falta aparece no topo, no título da aba e no ícone (visível no alt+tab)
+  // o que falta aparece no topo e no título da aba; o ícone é GC, verde quando está tudo feito
   function summary(r = roster(), ms = missions()) {
     const count = sc => r.reduce((a, id) => a + pending(id, ms.filter(m => m.sc === sc)), 0), w = count('weekly'), d = count('daily');
     $('#score').innerHTML = [['weekly', w], ['daily', d]].map(([sc, n]) => `<span class="${sc}">${SCN[sc]} <b>${n || '✓'}</b><small>${resetText(sc)}</small></span>`).join('');
     document.title = w + d ? `(${w + d}) Grand Chase` : 'Tudo feito · Grand Chase';
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
     g.fillStyle = w + d ? '#dcb465' : '#94bd7c'; g.beginPath(); g.roundRect(0, 0, 64, 64, 14); g.fill();
-    g.fillStyle = '#26282c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 38px sans-serif'; g.fillText(w + d > 99 ? '99' : w + d || '✓', 32, 35);
+    g.fillStyle = '#26282c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 34px sans-serif'; g.fillText('GC', 32, 35);
     $('#fav').href = c.toDataURL();
   }
   function flash(m) { const i = missions().findIndex(x => x.id === m.id); for (const doc of [document, mini?.document]) doc?.querySelector(`.key[data-m="${i}"]`)?.classList.add('hit'); }
